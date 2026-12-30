@@ -2,12 +2,14 @@
 
 import Image from 'next/image'
 import { motion } from 'framer-motion'
+import { useLanguage } from '@/contexts/LanguageContext'
 
 export default function Screenshots() {
+  const { t } = useLanguage()
   const imgs = ['/screens/shot1.png', '/screens/shot1.png', '/screens/shot1.png']
 
   return (
-    <section className="py-14 sm:py-16 bg-slate-50/30">
+    <section className="py-14 sm:py-16 bg-stone-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -16,11 +18,10 @@ export default function Screenshots() {
           className="text-center mb-10"
         >
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            Vedi l&apos;app in azione
+            {t("screenshotsTitle")}
           </h2>
           <p className="text-slate-500 mt-2 text-sm max-w-2xl mx-auto">
-            Screenshot reali del flusso di lavoro: cattura, traduci ed esporta.
-            Progettato per velocità e facilità d&apos;uso.
+            {t("screenshotsDesc")}
           </p>
         </motion.div>
 

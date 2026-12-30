@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   // Una seconda checkout creerebbe un secondo abbonamento, pagato in parallelo.
   if (user.subscriptionId) {
     return NextResponse.json(
-      { error: 'Hai già un abbonamento attivo. Per cambiare piano scrivi a support@captionboost.it.' },
+      { error: 'Hai già un abbonamento attivo. Per cambiare piano scrivi a gabriele.forestieri0912@gmail.com.' },
       { status: 409 }
     )
   }

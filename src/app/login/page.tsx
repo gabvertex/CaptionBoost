@@ -6,20 +6,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { createBrowserSupabase } from "@/lib/supabase-browser";
-import { authErrorMessage } from "@/lib/auth-errors";
+import { authErrorKey } from "@/lib/auth-errors";
 import { signInWithGoogle } from "@/lib/google-sign-in";
 import { safeNextPath } from "@/lib/safe-next-path";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const callbackPath = () =>
   safeNextPath(new URLSearchParams(window.location.search).get("callbackUrl"));
 
 function LoginForm() {
+  const { t } = useLanguage();
   const router = useRouter();
   const oauthFailed = useSearchParams().get("error") === "oauth";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(
-    oauthFailed ? "Accesso con Google non riuscito. Riprova." : ""
+    oauthFailed ? "oauthFailedRetry" : ""
   );
   const [loading, setLoading] = useState(false);
 
@@ -36,13 +38,13 @@ function LoginForm() {
       });
 
       if (error) {
-        setError(authErrorMessage(error));
+        setError(authErrorKey(error));
       } else {
         router.push(callbackPath());
         router.refresh();
       }
     } catch {
-      setError("Si è verificato un errore. Riprova.");
+      setError("genericError");
     } finally {
       setLoading(false);
     }
@@ -61,27 +63,27 @@ function LoginForm() {
           className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-primary transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          Torna alla home
+          {t("backHome")}
         </Link>
       </div>
 
       <div className="flex-1 flex items-center justify-center px-4 pb-12">
         <div className="max-w-md w-full bg-white rounded-2xl border border-slate-100 shadow-sm p-8">
           <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-slate-900">Bentornato</h1>
-            <p className="text-slate-500 mt-2">Accedi al tuo account CaptionBoost</p>
+            <h1 className="text-3xl font-bold text-slate-900">{t("welcomeBack")}</h1>
+            <p className="text-slate-500 mt-2">{t("signInAccount")}</p>
           </div>
 
           {error && (
             <div role="alert" className="mb-6 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm">
-              {error}
+              {t(error)}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">
-                Email
+                {t("email")}
               </label>
               <input
                 id="email"
@@ -97,7 +99,7 @@ function LoginForm() {
 
             <div>
               <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">
-                Password
+                {t("passwordLabel")}
               </label>
               <input
                 id="password"
@@ -116,7 +118,7 @@ function LoginForm() {
                 href="/forgot-password"
                 className="text-sm text-primary hover:text-primary font-medium transition-colors"
               >
-                Password dimenticata?
+                {t("forgotPassword")}
               </Link>
             </div>
 
@@ -125,7 +127,7 @@ function LoginForm() {
               disabled={loading}
               className="w-full py-3 bg-primary hover:bg-primary text-white rounded-xl font-bold transition-all shadow-lg shadow-primary/25 hover:shadow-primary/40 disabled:opacity-60 text-sm sm:text-base"
             >
-              {loading ? "Accesso in corso..." : "Accedi"}
+              {loading ? t("signingIn") : t("signInBtn")}
             </button>
           </form>
 
@@ -135,7 +137,7 @@ function LoginForm() {
                   <div className="w-full border-t border-slate-200" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white text-slate-400">Oppure continua con</span>
+                  <span className="px-2 bg-white text-slate-400">{t("orContinueWith")}</span>
                 </div>
               </div>
 
@@ -144,14 +146,14 @@ function LoginForm() {
                 className="mt-4 w-full inline-flex items-center justify-center gap-3 px-4 py-3 border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all font-medium text-slate-700 text-sm sm:text-base"
               >
                 <Image src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width={20} height={20} className="w-5 h-5" unoptimized />
-                Accedi con Google
+                {t("signInGoogle")}
               </button>
             </div>
 
           <p className="mt-6 text-center text-sm text-slate-500">
-            Non hai un account?{" "}
+            {t("dontHaveAccount")}{" "}
             <Link href="/signup" className="font-medium text-primary hover:text-primary transition-colors">
-              Registrati
+              {t("signUpLink")}
             </Link>
           </p>
         </div>

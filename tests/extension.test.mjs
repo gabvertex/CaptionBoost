@@ -146,3 +146,17 @@ test('sceglie la traccia nella lingua parlata, meglio se scritta a mano', () => 
   assert.equal(context.pickCaptionTrack([de, enAuto], 'de'), de)
   assert.equal(context.pickCaptionTrack([], ''), null)
 })
+
+test('il sito legge e salva l\'aspetto dei sottotitoli', async () => {
+  const { chrome, sync } = load('background.js', { sync: { translateTo: 'fr' } })
+  const send = (message) => new Promise((resolve) => chrome.runtime.onMessage.listeners[0](message, null, resolve))
+
+  const before = plain(await send({ action: 'getSubtitleSettings' }))
+  assert.equal(before.settings.outputLanguage, 'fr')
+  assert.equal(before.settings.captionPosition, 'bottom')
+
+  await send({ action: 'syncSubtitleSettings', settings: {
+    outputLanguage: 'es', captionPosition: 'top', showCaptions: 'no', apiKey: 'rubata', aiEngine: 'custom_key',
+  } })
+  assert.deepEqual(plain(sync), { translateTo: 'es', captionPosition: 'top' })
+})

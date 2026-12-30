@@ -46,7 +46,9 @@ export function resolveModel(provider: AiProvider, requested?: string): string {
   const candidate =
     requested ||
     (provider === defaultProvider() ? process.env.DEFAULT_AI_MODEL : undefined)
-  return candidate && !RETIRED_MODELS.test(candidate)
+  // Gli id di xKiro sono "produttore/modello": un nome senza "/" è di un altro provider
+  const valid = provider !== 'xkiro' || candidate?.includes('/')
+  return candidate && valid && !RETIRED_MODELS.test(candidate)
     ? candidate
     : DEFAULT_MODELS[provider]
 }

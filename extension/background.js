@@ -63,6 +63,8 @@ const HANDLERS = {
     answerCaptionQuestion(captions, question, targetLanguage),
   fetchTranscriptFallback: ({ videoId }) => fetchTranscriptFallback(videoId),
   siteAuthSync: handleSiteAuthSync,
+  getSubtitleSettings,
+  syncSubtitleSettings,
   openPopupTranslate: () => openPopupWithIntent('translate'),
   openPopupLogin: () => openPopupWithIntent('login'),
   openPricingTab: async () => {
@@ -79,6 +81,41 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     .catch((e) => sendResponse({ success: false, error: e.message, status: e.status }));
   return true;
 });
+
+// ── Aspetto dei sottotitoli scelto nelle Impostazioni del sito ───────────────
+
+// Valori predefiniti uguali a DEFAULT_CAPTION_SETTINGS in content-script.js
+const SUBTITLE_DEFAULTS = {
+  translateTo: 'it',
+  showCaptions: true,
+  showOriginalCaptions: true,
+  translationNotes: false,
+  originalSize: '1.0',
+  originalWeight: '500',
+  originalColor: '#ffffff',
+  translatedSize: '1.0',
+  translatedWeight: '500',
+  translatedColor: '#7dd3fc',
+  captionPosition: 'bottom',
+  captionBackground: 'rgba(0,0,0,0.85)',
+  captionRadius: '12px',
+  captionPadding: '10px 22px',
+  captionHorizontalMargin: '10%',
+};
+
+async function getSubtitleSettings() {
+  const { translateTo, ...style } = await chrome.storage.sync.get(SUBTITLE_DEFAULTS);
+  return { success: true, settings: { ...style, outputLanguage: translateTo } };
+}
+
+/** Salva solo le chiavi note e del tipo giusto: i valori arrivano dalla pagina. */
+async function syncSubtitleSettings({ settings }) {
+  const incoming = { ...settings, translateTo: settings?.outputLanguage };
+  const known = Object.keys(SUBTITLE_DEFAULTS)
+    .filter((key) => typeof incoming[key] === typeof SUBTITLE_DEFAULTS[key]);
+  await chrome.storage.sync.set(Object.fromEntries(known.map((key) => [key, incoming[key]])));
+  return { success: true };
+}
 
 // ── Autenticazione ───────────────────────────────────────────────────────────
 

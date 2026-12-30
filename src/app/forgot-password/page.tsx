@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Mail, Loader2, CheckCircle, ArrowRight } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function ForgotPasswordPage() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -31,7 +33,7 @@ export default function ForgotPasswordPage() {
 
       setMessage(data.message);
     } catch (err) {
-      setError((err as Error).message || "Si è verificato un errore. Riprova.");
+      setError((err as Error).message || "genericError");
     } finally {
       setLoading(false);
     }
@@ -45,7 +47,7 @@ export default function ForgotPasswordPage() {
           className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-primary transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          Torna alla home
+          {t("backHome")}
         </Link>
       </div>
 
@@ -55,15 +57,15 @@ export default function ForgotPasswordPage() {
             <div className="w-12 h-12 rounded-xl bg-primary-50 flex items-center justify-center mx-auto mb-4">
               <Mail className="w-6 h-6 text-primary" />
             </div>
-            <h1 className="text-3xl font-bold text-slate-900">Password dimenticata</h1>
+            <h1 className="text-3xl font-bold text-slate-900">{t("resetPassword")}</h1>
             <p className="text-slate-500 mt-2">
-              Inserisci la tua email per ricevere un codice di reset
+              {t("enterEmailReset")}
             </p>
           </div>
 
           {error && (
             <div className="mb-6 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm">
-              {error}
+              {t(error)}
             </div>
           )}
 
@@ -71,9 +73,9 @@ export default function ForgotPasswordPage() {
             <div className="space-y-4">
               <div className="p-6 bg-primary-50 border border-primary-200 rounded-xl text-center">
                 <CheckCircle className="w-10 h-10 text-primary mx-auto mb-3" />
-                <p className="font-medium text-slate-900">{message}</p>
+                <p className="font-medium text-slate-900">{t(message)}</p>
                 <p className="text-sm text-slate-500 mt-2">
-                  Controlla la tua casella di posta e inserisci il codice nella pagina successiva.
+                  {t("checkInboxCode")}
                 </p>
               </div>
 
@@ -81,7 +83,7 @@ export default function ForgotPasswordPage() {
                 href={`/reset-password?email=${encodeURIComponent(email)}`}
                 className="w-full inline-flex items-center justify-center gap-2 py-3 bg-primary hover:bg-primary text-white rounded-xl font-bold transition-all shadow-lg shadow-primary/25"
               >
-                Inserisci codice
+                {t("enterCodeBtn")}
                 <ArrowRight className="w-4 h-4" />
               </Link>
 
@@ -89,14 +91,14 @@ export default function ForgotPasswordPage() {
                 onClick={() => setMessage("")}
                 className="w-full text-sm text-slate-500 hover:text-slate-700 font-medium transition-colors"
               >
-                Invia di nuovo
+                {t("sendAgain")}
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">
-                  Email
+                  {t("email")}
                 </label>
                 <input
                   id="email"
@@ -117,16 +119,16 @@ export default function ForgotPasswordPage() {
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  "Invia codice di reset"
+                  t("sendResetCode")
                 )}
               </button>
             </form>
           )}
 
           <p className="mt-6 text-center text-sm text-slate-500">
-            Ricordi la password?{" "}
+            {t("rememberPassword")}{" "}
             <Link href="/login" className="font-medium text-primary hover:text-primary transition-colors">
-              Accedi
+              {t("signInLink")}
             </Link>
           </p>
         </div>

@@ -1,21 +1,21 @@
-/** Traduce gli errori di Supabase Auth in un messaggio utile all'utente. */
-export function authErrorMessage(error: { code?: string; status?: number }): string {
+/** Chiave di traduzione del messaggio per un errore di Supabase Auth. */
+export function authErrorKey(error: { code?: string; status?: number }): string {
   switch (error.code) {
     case 'invalid_credentials':
-      return 'Email o password non corretti.'
+      return 'invalidCredentials'
     case 'email_not_confirmed':
-      return "Conferma prima l'account dal link che ti abbiamo inviato via email."
+      return 'emailNotConfirmed'
     case 'user_already_exists':
     case 'email_exists':
-      return 'Esiste già un account con questa email.'
+      return 'emailExists'
     case 'weak_password':
-      return 'La password è troppo semplice: scegline una più lunga.'
+      return 'weakPassword'
     case 'email_address_invalid':
-      return "L'indirizzo email non è valido."
+      return 'emailInvalid'
     case 'over_email_send_rate_limit':
     case 'over_request_rate_limit':
-      return 'Troppi tentativi. Riprova tra qualche minuto.'
+      return 'tooManyAttempts'
     default:
-      return 'Il servizio di accesso non risponde. Riprova tra poco.'
+      return 'authUnavailable'
   }
 }

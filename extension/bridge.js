@@ -57,3 +57,18 @@ function pollSiteAuth() {
 // l'estensione viene aggiornata quasi in tempo reale.
 const timer = setInterval(pollSiteAuth, 1000);
 pollSiteAuth();
+
+// La pagina Impostazioni del sito legge e salva l'aspetto dei sottotitoli
+window.addEventListener('message', (event) => {
+  const { source, action, settings } = event.data || {};
+  if (event.source !== window || source !== 'captionboost-webapp') return;
+  if (action !== 'getSubtitleSettings' && action !== 'syncSubtitleSettings') return;
+  if (!chrome.runtime?.id) return;
+  chrome.runtime.sendMessage({ action, settings }, (response) => {
+    const result = chrome.runtime.lastError ? { success: false } : response;
+    window.postMessage(
+      { source: 'captionboost-extension', action: `${action}Result`, ...result },
+      window.location.origin
+    );
+  });
+});

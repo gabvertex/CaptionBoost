@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white">
+    <div className="min-h-screen bg-gradient-to-b from-stone-50 to-white">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <Link href="/" className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-primary transition-colors mb-8">
           <ArrowLeft className="w-4 h-4" />
@@ -48,7 +48,7 @@ export default function PrivacyPage() {
 
           <h2 className="text-xl font-semibold text-slate-900 mt-8">6. Contact</h2>
           <p>
-            For privacy-related inquiries, contact us at <a href="mailto:support@captionboost.it" className="text-primary hover:underline">support@captionboost.it</a>.
+            For privacy-related inquiries, contact us at <a href="mailto:gabriele.forestieri0912@gmail.com" className="text-primary hover:underline">gabriele.forestieri0912@gmail.com</a>.
           </p>
         </div>
       </div>

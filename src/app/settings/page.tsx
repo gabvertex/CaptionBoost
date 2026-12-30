@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 import { motion } from "framer-motion";
 import {
-  ArrowLeft,
   Loader2,
   User,
   Lock,
@@ -16,8 +16,10 @@ import {
   Send,
   Star,
   Languages,
+  Subtitles,
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import SubtitleCustomizer from "@/components/SubtitleCustomizer";
 
 interface Profile {
   name: string;
@@ -40,7 +42,7 @@ interface Feedback {
 export default function SettingsPage() {
   const router = useRouter();
   const { status } = useAuth();
-  const { language, changeLanguage } = useLanguage();
+  const { t, language, changeLanguage } = useLanguage();
 
   const [profile, setProfile] = useState<Profile>({ name: "", email: "", hasPassword: false });
   const [profileLoading, setProfileLoading] = useState(true);
@@ -99,7 +101,7 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Non è stato possibile salvare il profilo.");
-      setMessage("Profilo aggiornato con successo.");
+      setMessage(t("profileUpdated"));
     } catch (err) {
       setError((err as Error).message || "Non è stato possibile salvare il profilo.");
     } finally {
@@ -113,11 +115,11 @@ export default function SettingsPage() {
     setError("");
 
     if (passwordForm.newPassword.length < 8) {
-      setError("La nuova password deve avere almeno 8 caratteri.");
+      setError(t("newPasswordMin8"));
       return;
     }
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setError("Le password non corrispondono.");
+      setError(t("passwordsNoMatch"));
       return;
     }
 
@@ -134,7 +136,7 @@ export default function SettingsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Non è stato possibile cambiare la password.");
       setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      setMessage("Password cambiata con successo.");
+      setMessage(t("passwordChanged"));
     } catch (err) {
       setError((err as Error).message || "Non è stato possibile cambiare la password.");
     } finally {
@@ -166,30 +168,28 @@ export default function SettingsPage() {
 
   if (status !== "authenticated" || profileLoading) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 text-primary animate-spin" />
-          <p className="text-slate-500 font-medium">Caricamento impostazioni...</p>
+      <div className="min-h-screen bg-white">
+        <Navbar />
+        <div className="flex items-center justify-center pt-32 pb-20">
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="w-8 h-8 text-primary animate-spin" />
+            <p className="text-slate-500 font-medium">{t("loadingSettings")}</p>
+          </div>
         </div>
+        <Footer />
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-3xl mx-auto px-4 py-8 sm:py-12">
+      <Navbar />
+      <div className="max-w-3xl mx-auto px-4 pt-24 sm:pt-28 pb-8 sm:pb-12">
         <div className="mb-8">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-primary transition-colors mb-3"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Torna alla home
-          </Link>
           <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
-            Impostazioni
+            {t("settingsTitle")}
           </h1>
-          <p className="text-slate-500 mt-1">Gestisci il tuo profilo, lingua e preferenze.</p>
+          <p className="text-slate-500 mt-1">{t("manageProfilePrefs")}</p>
         </div>
 
         {error && (
@@ -198,7 +198,7 @@ export default function SettingsPage() {
             animate={{ opacity: 1, y: 0 }}
             className="mb-6 flex items-center gap-2 p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm"
           >
-            {error}
+            {t(error)}
           </motion.div>
         )}
         {message && (
@@ -217,14 +217,14 @@ export default function SettingsPage() {
               <User className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Profilo</h2>
-              <p className="text-sm text-slate-500">Modifica il tuo nome pubblico</p>
+              <h2 className="text-xl font-bold text-slate-900">{t("profile")}</h2>
+              <p className="text-sm text-slate-500">{t("editPublicName")}</p>
             </div>
           </div>
           <form onSubmit={handleProfileSave} className="space-y-5">
             <div>
               <label htmlFor="name" className="block text-sm font-medium text-slate-700 mb-1.5">
-                Nome
+                {t("name")}
               </label>
               <input
                 id="name"
@@ -236,7 +236,7 @@ export default function SettingsPage() {
             </div>
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1.5">
-                Email
+                {t("email")}
               </label>
               <input
                 id="email"
@@ -256,7 +256,7 @@ export default function SettingsPage() {
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              {profileSaving ? "Salvataggio..." : "Salva profilo"}
+              {profileSaving ? t("saving") : t("saveProfile")}
             </button>
           </form>
         </div>
@@ -267,8 +267,8 @@ export default function SettingsPage() {
               <Globe className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Lingua</h2>
-              <p className="text-sm text-slate-500">Scegli la lingua dell&apos;interfaccia</p>
+              <h2 className="text-xl font-bold text-slate-900">{t("languageTitle")}</h2>
+              <p className="text-sm text-slate-500">{t("languageDesc2")}</p>
             </div>
           </div>
           <div className="flex items-center gap-4">
@@ -293,22 +293,35 @@ export default function SettingsPage() {
         <div className="bg-white rounded-2xl border border-slate-100 p-6 sm:p-8 mb-6 shadow-sm hover:shadow-md hover:border-primary/20 transition-all duration-300">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-10 h-10 rounded-xl bg-primary-50 flex items-center justify-center">
+              <Subtitles className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">{t("subtitlesTitle")}</h2>
+              <p className="text-sm text-slate-500">{t("subtitlesDesc")}</p>
+            </div>
+          </div>
+          <SubtitleCustomizer />
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-100 p-6 sm:p-8 mb-6 shadow-sm hover:shadow-md hover:border-primary/20 transition-all duration-300">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-xl bg-primary-50 flex items-center justify-center">
               <Lock className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Sicurezza</h2>
-              <p className="text-sm text-slate-500">Cambia la tua password</p>
+              <h2 className="text-xl font-bold text-slate-900">{t("securityTitle")}</h2>
+              <p className="text-sm text-slate-500">{t("changePasswordDesc")}</p>
             </div>
           </div>
           {!profile.hasPassword ? (
-            <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4">
-              Questo account utilizza l&apos;accesso sociale. Il cambio password non è disponibile.
+            <p className="text-sm text-slate-500 bg-stone-50 rounded-xl p-4">
+              {t("socialAccountNote")}
             </p>
           ) : (
             <form onSubmit={handlePasswordSave} className="space-y-5">
               <div>
                 <label htmlFor="currentPassword" className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Password attuale
+                  {t("currentPasswordLabel")}
                 </label>
                 <input
                   id="currentPassword"
@@ -321,7 +334,7 @@ export default function SettingsPage() {
               </div>
               <div>
                 <label htmlFor="newPassword" className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Nuova password
+                  {t("newPasswordLabel")}
                 </label>
                 <input
                   id="newPassword"
@@ -335,7 +348,7 @@ export default function SettingsPage() {
               </div>
               <div>
                 <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Conferma nuova password
+                  {t("confirmNewPassword")}
                 </label>
                 <input
                   id="confirmPassword"
@@ -357,7 +370,7 @@ export default function SettingsPage() {
                 ) : (
                   <Lock className="w-4 h-4" />
                 )}
-                {passwordSaving ? "Aggiornamento..." : "Aggiorna password"}
+                {passwordSaving ? t("updatingBtn") : t("updatePasswordBtn")}
               </button>
             </form>
           )}
@@ -369,8 +382,8 @@ export default function SettingsPage() {
               <MessageSquare className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Feedback</h2>
-              <p className="text-sm text-slate-500">Aiutaci a migliorare CaptionBoost</p>
+              <h2 className="text-xl font-bold text-slate-900">{t("feedbackTitle")}</h2>
+              <p className="text-sm text-slate-500">{t("helpImprove")}</p>
             </div>
           </div>
 
@@ -383,14 +396,14 @@ export default function SettingsPage() {
               <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
                 <Send className="w-6 h-6 text-primary" />
               </div>
-              <p className="font-bold text-slate-900">Grazie per il tuo feedback!</p>
-              <p className="text-sm text-slate-500 mt-1">Lo utilizzeremo per migliorare l&apos;esperienza.</p>
+              <p className="font-bold text-slate-900">{t("thanksFeedback")}</p>
+              <p className="text-sm text-slate-500 mt-1">{t("feedbackUseNote")}</p>
             </motion.div>
           ) : (
             <form onSubmit={handleFeedbackSubmit} className="space-y-5">
               <div>
                 <label htmlFor="feedbackType" className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Tipo
+                  {t("typeLabel")}
                 </label>
                 <select
                   id="feedbackType"
@@ -398,21 +411,21 @@ export default function SettingsPage() {
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFeedback((prev) => ({ ...prev, type: e.target.value }))}
                   className="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white text-slate-900 focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition"
                 >
-                  <option value="general">Suggerimento generale</option>
-                  <option value="bug">Segnalazione bug</option>
-                  <option value="feature">Richiesta funzionalità</option>
-                  <option value="translation">Problema di traduzione</option>
+                  <option value="general">{t("generalSuggestion")}</option>
+                  <option value="bug">{t("bugReport")}</option>
+                  <option value="feature">{t("featureRequest")}</option>
+                  <option value="translation">{t("translationIssue")}</option>
                 </select>
               </div>
 
               <div>
-                <p className="block text-sm font-medium text-slate-700 mb-1.5">Valutazione</p>
+                <p className="block text-sm font-medium text-slate-700 mb-1.5">{t("ratingLabel")}</p>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
                       type="button"
-                      aria-label={`${star} su 5`}
+                      aria-label={`${star}/5`}
                       aria-pressed={feedback.rating === star}
                       onClick={() => setFeedback((prev) => ({ ...prev, rating: star }))}
                       className={`p-1.5 rounded-lg transition-all ${
@@ -426,11 +439,11 @@ export default function SettingsPage() {
                   ))}
                   {feedback.rating > 0 && (
                     <span className="ml-2 text-sm text-slate-500">
-                      {feedback.rating === 1 && "Scarso"}
-                      {feedback.rating === 2 && "Mediocre"}
-                      {feedback.rating === 3 && "Buono"}
-                      {feedback.rating === 4 && "Molto buono"}
-                      {feedback.rating === 5 && "Eccellente"}
+                      {feedback.rating === 1 && t("ratingPoor")}
+                      {feedback.rating === 2 && t("ratingFair")}
+                      {feedback.rating === 3 && t("ratingGood")}
+                      {feedback.rating === 4 && t("ratingVeryGood")}
+                      {feedback.rating === 5 && t("ratingExcellent")}
                     </span>
                   )}
                 </div>
@@ -438,7 +451,7 @@ export default function SettingsPage() {
 
               <div>
                 <label htmlFor="feedbackMessage" className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Il tuo messaggio
+                  {t("yourMessageLabel")}
                 </label>
                 <textarea
                   id="feedbackMessage"
@@ -447,7 +460,7 @@ export default function SettingsPage() {
                   onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setFeedback((prev) => ({ ...prev, message: e.target.value }))}
                   required
                   minLength={3}
-                  placeholder="Scrivi qui il tuo feedback, suggerimento o segnalazione..."
+                  placeholder={t("feedbackPlaceholder")}
                   className="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white text-slate-900 focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition resize-none"
                 />
               </div>
@@ -462,12 +475,13 @@ export default function SettingsPage() {
                 ) : (
                   <Send className="w-4 h-4" />
                 )}
-                {feedbackSaving ? "Invio in corso..." : "Invia feedback"}
+                {feedbackSaving ? t("sending") : t("sendFeedback")}
               </button>
             </form>
           )}
         </div>
       </div>
+      <Footer />
     </div>
   );
 }
