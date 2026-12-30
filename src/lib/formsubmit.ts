@@ -33,8 +33,8 @@ export async function sendCodeViaFormSubmit(
           Codice: code,
           Messaggio: message,
         }),
-        // FormSubmit può impiegare più di mezzo minuto a rispondere
-        signal: AbortSignal.timeout(60_000),
+        // FormSubmit può impiegare più di un minuto a rispondere
+        signal: AbortSignal.timeout(240_000),
       }
     )
     const result = (await response.json()) as { success?: string | boolean; message?: string }

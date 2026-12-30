@@ -54,7 +54,8 @@ export async function updateUser(
 }
 
 const CODE_TTL_MS = 10 * 60 * 1000
-const CODE_RESEND_MS = 60 * 1000
+// L'email può tardare: un nuovo codice non deve annullare quello in viaggio
+const CODE_RESEND_MS = 3 * 60 * 1000
 const CODE_MAX_ATTEMPTS = 5
 
 /** Crea un codice a 6 cifre. Ritorna null se ne è appena stato inviato uno. */

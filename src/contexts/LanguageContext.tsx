@@ -324,7 +324,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
       // Forgot / Reset password
       enterEmailReset: 'Enter your email to receive a reset code',
       resetCodeSentFallback: 'Reset code sent to your email.',
-      checkInboxCode: 'Check your inbox and enter the code on the next page.',
+      checkInboxCode: 'Check your inbox and spam folder: the email can take a couple of minutes. Then enter the code on the next page.',
       devMode: 'Development mode',
       enterCodeBtn: 'Enter code',
       sendAgain: 'Send again',
@@ -651,7 +651,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
       // Forgot / Reset password
       enterEmailReset: 'Inserisci la tua email per ricevere un codice di reset',
       resetCodeSentFallback: 'Codice di reset inviato alla tua email.',
-      checkInboxCode: 'Controlla la tua casella di posta e inserisci il codice nella pagina successiva.',
+      checkInboxCode: "Controlla la posta e lo spam: l'email può metterci un paio di minuti. Poi inserisci il codice nella pagina successiva.",
       devMode: 'Modalità sviluppo',
       enterCodeBtn: 'Inserisci codice',
       sendAgain: 'Invia di nuovo',

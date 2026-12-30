@@ -73,7 +73,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("step-code").style.display = step === "code" ? "block" : "none";
     if (step === "code") {
       $("code-hint-email").textContent =
-        `Se l'indirizzo ${email} è registrato, riceverai un codice via email.`;
+        `Se l'indirizzo ${email} è registrato, riceverai un codice via email. Può metterci un paio di minuti.`;
       $("auth-code").focus();
     }
   }
@@ -179,7 +179,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("resend-code-btn").addEventListener("click", (e) =>
     withBusy(e.target, "Invio...", async () => {
       await sendCode(pendingEmail);
-      showSuccess("Richiesta inviata. Il codice precedente vale ancora per il primo minuto.");
+      showSuccess("Richiesta inviata. Il codice precedente vale ancora per i primi 3 minuti.");
     })
   );
 
