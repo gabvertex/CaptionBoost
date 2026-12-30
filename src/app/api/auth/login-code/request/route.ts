@@ -1,4 +1,4 @@
-import { after, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { findUserByEmail, createVerificationToken } from '@/lib/db';
 import { sendLoginCodeEmail } from '@/lib/email';
 import { addCorsHeaders } from '@/lib/cors';
@@ -6,10 +6,6 @@ import { addCorsHeaders } from '@/lib/cors';
 export async function OPTIONS(request: Request) {
   return addCorsHeaders(new NextResponse(null, { status: 204 }), request)
 }
-
-// FormSubmit può impiegare più di un minuto: l'email parte dopo la risposta.
-// shortcut: un invio fallito resta solo nei log, se capita spesso serve una coda.
-export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {
@@ -31,13 +27,14 @@ export async function POST(request: Request) {
     }
 
     const code = await createVerificationToken(user, 'login');
-    // code null = codice già inviato da poco: è ancora valido
-    if (code) {
-      after(async () => {
-        if (!(await sendLoginCodeEmail(user.email, code))) {
-          console.error('Login code: invio email non riuscito');
-        }
-      });
+    // code null = codice già inviato meno di un minuto fa: è ancora valido
+    const sent = !code || (await sendLoginCodeEmail(user.email, code));
+
+    if (!sent) {
+      return addCorsHeaders(
+        NextResponse.json({ error: 'Invio del codice non riuscito. Riprova.' }, { status: 500 }),
+        request
+      );
     }
 
     return addCorsHeaders(

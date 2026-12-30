@@ -1,9 +1,8 @@
-import { sendCodeViaFormSubmit } from './formsubmit'
 import { sendEmail } from './resend'
 
 /** Permette di provare l'accesso in locale senza inviare email. Mai in produzione. */
 function logCodeInDev(email: string, code: string) {
-  if (process.env.NODE_ENV === 'development' && !process.env.RESEND_API_KEY && !process.env.FORMSUBMIT_EMAIL) {
+  if (process.env.NODE_ENV === 'development' && !process.env.RESEND_API_KEY && !process.env.GMAIL_APP_PASSWORD) {
     console.log('\n📧 Codice per', email, '→', code, '\n')
   }
 }
@@ -13,15 +12,6 @@ export async function sendLoginCodeEmail(
   code: string
 ): Promise<boolean> {
   logCodeInDev(email, code)
-
-  if (process.env.FORMSUBMIT_EMAIL) {
-    return sendCodeViaFormSubmit(
-      email,
-      'Il tuo codice di accesso - CaptionBoost',
-      'Usa il codice per accedere a CaptionBoost. Scade tra 10 minuti. Se non lo hai richiesto, ignora questa email.',
-      code
-    )
-  }
 
   const result = await sendEmail({
     to: email,
@@ -62,15 +52,6 @@ export async function sendPasswordResetEmail(
   const resetUrl = `${appUrl}/reset-password?email=${encodeURIComponent(email)}`
 
   logCodeInDev(email, code)
-
-  if (process.env.FORMSUBMIT_EMAIL) {
-    return sendCodeViaFormSubmit(
-      email,
-      'Reimposta la password - CaptionBoost',
-      `Inserisci il codice in ${resetUrl} per scegliere una nuova password. Scade tra 10 minuti. Se non lo hai richiesto, ignora questa email.`,
-      code
-    )
-  }
 
   const result = await sendEmail({
     to: email,

@@ -1,3 +1,4 @@
+import nodemailer from 'nodemailer'
 import { Resend } from 'resend'
 
 let resendClient: Resend | null = null
@@ -26,18 +27,46 @@ export interface SendEmailParams {
   from?: string
 }
 
+/** Invio dal Gmail del proprietario con una password per le app (circa 500 email al giorno). */
+async function sendWithGmail(params: SendEmailParams, user: string, pass: string) {
+  try {
+    const { messageId } = await nodemailer
+      .createTransport({
+        service: 'gmail',
+        // Google mostra la password a gruppi di quattro lettere
+        auth: { user, pass: pass.replace(/\s/g, '') },
+        connectionTimeout: 15_000,
+        socketTimeout: 30_000,
+      })
+      .sendMail({
+        from: { name: 'CaptionBoost', address: user },
+        to: params.to,
+        subject: params.subject,
+        html: params.html,
+        replyTo: params.replyTo,
+      })
+    return { sent: true, id: messageId }
+  } catch (error) {
+    console.error('❌ Gmail send error:', (error as Error).message)
+    return { sent: false }
+  }
+}
+
 /**
- * Invia un'email via Resend.
- * Senza RESEND_API_KEY (es. sviluppo) logga il contenuto e ritorna
+ * Invia un'email con Gmail se configurato, altrimenti con Resend.
+ * Senza nessuno dei due (es. sviluppo) logga il contenuto e ritorna
  * { sent: false, dev: true } così i flussi restano testabili in locale.
  */
 export async function sendEmail(
   params: SendEmailParams
 ): Promise<{ sent: boolean; id?: string; dev?: boolean }> {
+  const { GMAIL_USER, GMAIL_APP_PASSWORD } = process.env
+  if (GMAIL_USER && GMAIL_APP_PASSWORD) return sendWithGmail(params, GMAIL_USER, GMAIL_APP_PASSWORD)
+
   const resend = getResend()
   if (!resend) {
     console.log(
-      `\n📧 [RESEND NON CONFIGURATO — aggiungi RESEND_API_KEY]\n   A: ${params.to}\n   Oggetto: ${params.subject}\n   Reply-To: ${params.replyTo || '—'}\n`
+      `\n📧 [EMAIL NON CONFIGURATE — aggiungi GMAIL_USER e GMAIL_APP_PASSWORD]\n   A: ${params.to}\n   Oggetto: ${params.subject}\n   Reply-To: ${params.replyTo || '—'}\n`
     )
     return { sent: false, dev: true }
   }

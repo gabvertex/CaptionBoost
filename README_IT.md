@@ -47,8 +47,9 @@ Copia `.env` (unico file di configurazione) e completa le variabili.
 | `XKIRO_API_KEY` | Chiave API xKiro (richiesta come motore predefinito) |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` / `GROQ_API_KEY` / `ANTHROPIC_API_KEY` / `DEEPL_API_KEY` | Percorso parallelo con API key: il sistema sceglie il modello più adatto per provider |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Pagamenti. Webhook Stripe verso `/api/stripe/webhook` con gli eventi `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`: senza, il piano non si attiva |
-| `FORMSUBMIT_EMAIL` | Indirizzo attivato su FormSubmit: se presente, i codici di accesso e di reset partono da lì (una copia arriva anche a questo indirizzo) |
-| `RESEND_API_KEY` | Notifiche feedback, e i codici se manca `FORMSUBMIT_EMAIL` |
+| `GMAIL_USER` | Gmail che invia codici di accesso, reset password e notifiche feedback |
+| `GMAIL_APP_PASSWORD` | [Password per le app](https://myaccount.google.com/apppasswords) di quel Gmail (non la password dell'account) |
+| `RESEND_API_KEY` | Alternativa a Gmail per l'invio, e ricezione delle email inbound |
 | `RESEND_EMAIL_FROM` | Mittente (dominio verificato su Resend) |
 | `RESEND_ADMIN_EMAIL` | Destinatario notifiche feedback ed email inbound |
 | `RESEND_WEBHOOK_SECRET` | Segreto firma del webhook inbound (`/api/email/inbound`) |

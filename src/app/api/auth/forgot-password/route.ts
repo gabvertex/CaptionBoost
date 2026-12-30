@@ -1,10 +1,6 @@
-import { after, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { findUserByEmail, createVerificationToken } from '@/lib/db';
 import { sendPasswordResetEmail } from '@/lib/email';
-
-// FormSubmit può impiegare più di un minuto: l'email parte dopo la risposta.
-// shortcut: un invio fallito resta solo nei log, se capita spesso serve una coda.
-export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {
@@ -17,12 +13,8 @@ export async function POST(request: Request) {
     const user = await findUserByEmail(email);
     if (user) {
       const code = await createVerificationToken(user, 'password-reset');
-      if (code) {
-        after(async () => {
-          if (!(await sendPasswordResetEmail(user.email, code))) {
-            console.error('Forgot password: invio email non riuscito');
-          }
-        });
+      if (code && !(await sendPasswordResetEmail(user.email, code))) {
+        console.error('Forgot password: invio email non riuscito');
       }
     }
 
