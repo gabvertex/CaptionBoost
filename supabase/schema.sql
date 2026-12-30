@@ -63,6 +63,46 @@ create table if not exists public.subtitles (
   "updatedAt" timestamptz not null default now()
 );
 
+-- Spazi di lavoro del piano Pro: un proprietario, i membri e il registro delle azioni.
+create table if not exists public.workspaces (
+  id uuid primary key default gen_random_uuid(),
+  "ownerId" uuid not null unique references public.users (id) on delete cascade,
+  name text not null,
+  "brandColor" text,
+  "brandLogo" text, -- immagine "data:image/..."
+  "extraSeats" integer not null default 0 check ("extraSeats" >= 0),
+  "createdAt" timestamptz not null default now()
+);
+
+create table if not exists public.workspace_members (
+  id uuid primary key default gen_random_uuid(),
+  "workspaceId" uuid not null references public.workspaces (id) on delete cascade,
+  email text not null,
+  "userId" uuid unique references public.users (id) on delete cascade, -- vuoto: invito in attesa
+  role text not null check (role in ('owner', 'admin', 'member', 'viewer')),
+  "createdAt" timestamptz not null default now(),
+  unique ("workspaceId", email)
+);
+
+create index if not exists workspace_members_email_idx on public.workspace_members (email);
+
+create table if not exists public.audit_logs (
+  id bigint generated always as identity primary key,
+  "workspaceId" uuid not null references public.workspaces (id) on delete cascade,
+  actor text not null, -- email al momento dell'azione
+  action text not null,
+  details jsonb not null default '{}',
+  "createdAt" timestamptz not null default now()
+);
+
+create index if not exists audit_logs_workspace_idx on public.audit_logs ("workspaceId", id desc);
+
+alter table public.subtitles add column if not exists "workspaceId" uuid
+  references public.workspaces (id) on delete set null;
+alter table public.subtitles add column if not exists "shareToken" text unique;
+
+create index if not exists subtitles_workspace_idx on public.subtitles ("workspaceId");
+
 create index if not exists subtitles_user_video_idx
   on public.subtitles ("userId", "videoId", language);
 
@@ -90,14 +130,23 @@ alter table public.users enable row level security;
 alter table public.subtitles enable row level security;
 alter table public.feedback enable row level security;
 alter table public.inbound_emails enable row level security;
+alter table public.workspaces enable row level security;
+alter table public.workspace_members enable row level security;
+alter table public.audit_logs enable row level security;
 
 revoke all
-  on public.users, public.subtitles, public.feedback, public.inbound_emails
+  on public.users, public.subtitles, public.feedback, public.inbound_emails,
+    public.workspaces, public.workspace_members, public.audit_logs
   from anon, authenticated;
 
 grant select, insert, update, delete
-  on public.users, public.subtitles, public.feedback, public.inbound_emails
+  on public.users, public.subtitles, public.feedback, public.inbound_emails,
+    public.workspaces, public.workspace_members
   to service_role;
+
+-- Il registro si può solo leggere e aggiungere, nemmeno il server lo modifica
+revoke all on public.audit_logs from service_role;
+grant select, insert on public.audit_logs to service_role;
 
 commit;
 

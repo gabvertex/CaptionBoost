@@ -1,3 +1,19 @@
+import type { Role } from './workspace-rules'
+
+/** Spazio di lavoro dell'utente, con il suo ruolo. */
+export interface UserWorkspace {
+  id: string
+  ownerId: string
+  name: string
+  brandColor: string | null
+  brandLogo: string | null
+  extraSeats: number
+  seats: number
+  role: Role
+  /** Falso se il piano Pro del proprietario non è attivo. */
+  active: boolean
+}
+
 export interface User {
   id: string
   email: string
@@ -15,6 +31,7 @@ export interface User {
   apiKeyHash?: string | null
   webhookUrl?: string | null
   webhookSecret?: string | null
+  workspace?: UserWorkspace
 }
 
 export interface VerificationToken {
@@ -45,6 +62,8 @@ export interface Subtitle {
   language: string
   lines: SubtitleLine[]
   thumbnail: string
+  workspaceId?: string | null
+  shareToken?: string | null
   createdAt: string
   updatedAt: string
 }

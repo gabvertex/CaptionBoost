@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
+import Notice, { type NoticeMessage } from "@/components/Notice";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { callApi, PRIMARY, SECONDARY } from "@/lib/api-client";
 
 interface Settings {
   paid: boolean;
@@ -12,21 +14,9 @@ interface Settings {
   webhookSecret: string;
 }
 
-const PRIMARY =
-  "px-5 py-2.5 rounded-xl text-sm font-semibold bg-primary text-white disabled:opacity-60";
-const SECONDARY =
-  "px-5 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-60";
 const CODE = "block mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono break-all";
 
-async function call(method: string, body?: unknown) {
-  const res = await fetch("/api/account/developer", {
-    method,
-    ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "genericError");
-  return data;
-}
+const call = (method: string, body?: unknown) => callApi("/api/account/developer", method, body);
 
 /** Chiave API e webhook dell'utente. */
 export default function DeveloperSettings() {
@@ -35,7 +25,7 @@ export default function DeveloperSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [url, setUrl] = useState("");
   const [newKey, setNewKey] = useState("");
-  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  const [message, setMessage] = useState<NoticeMessage | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -98,18 +88,7 @@ export default function DeveloperSettings() {
 
   return (
     <section className="rounded-2xl border border-slate-100 shadow-sm p-6 space-y-6">
-      {message && (
-        <div
-          role={message.isError ? "alert" : "status"}
-          className={`p-3 rounded-xl text-sm border ${
-            message.isError
-              ? "bg-rose-50 border-rose-200 text-rose-700"
-              : "bg-emerald-50 border-emerald-200 text-emerald-800"
-          }`}
-        >
-          {t(message.text)}
-        </div>
-      )}
+      <Notice message={message} />
 
       {status !== "authenticated" ? (
         <div className="flex flex-wrap items-center justify-between gap-4">

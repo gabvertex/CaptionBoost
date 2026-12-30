@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
+import { streamParallel } from '@/lib/ai-parallel'
 import { AiError, readAiChoice, streamAI } from '@/lib/ai-provider'
 import {
   authorizeTranslation,
   incrementTranslationUsage,
+  isPaidUser,
 } from '@/lib/usage-limit'
 
 export const dynamic = 'force-dynamic'
@@ -27,6 +29,8 @@ export async function POST(request: Request) {
     return NextResponse.json(auth, { status: auth.status })
   }
   const { prompt, user } = auth
+  // Priorità dei piani a pagamento: due metà del video tradotte insieme
+  const translate = isPaidUser(user) ? streamParallel : streamAI
 
   const encoder = new TextEncoder()
   const abort = new AbortController()
@@ -36,7 +40,7 @@ export async function POST(request: Request) {
         controller.enqueue(encoder.encode(`data: ${payload}\n\n`))
       let counted = false
       try {
-        for await (const token of streamAI({
+        for await (const token of translate({
           prompt,
           targetLanguage: body.targetLanguage,
           signal: abort.signal,

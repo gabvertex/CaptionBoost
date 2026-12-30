@@ -1,6 +1,7 @@
 import { randomInt } from 'crypto'
 import jwt from 'jsonwebtoken'
 import { getSupabase } from './supabase'
+import { hasRole } from './workspace-rules'
 import type {
   User,
   UserWithoutPassword,
@@ -8,6 +9,8 @@ import type {
   Feedback,
   SubtitleLine,
 } from './types'
+
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 /** Toglie dal profilo i campi che non devono mai uscire dal server. */
 export function sanitizeUser(user: User): UserWithoutPassword {
@@ -17,6 +20,7 @@ export function sanitizeUser(user: User): UserWithoutPassword {
   delete rest.apiKeyHash
   delete rest.webhookUrl
   delete rest.webhookSecret
+  delete rest.workspace
   return rest as UserWithoutPassword
 }
 
@@ -158,8 +162,18 @@ export async function saveFeedback(
   return data as Feedback
 }
 
+/** Chi può scrivere nello spazio di lavoro ci salva i sottotitoli, visibili ai colleghi. */
+function writableWorkspaceId({ workspace }: User): string | null {
+  return workspace?.active && hasRole(workspace.role, 'member') ? workspace.id : null
+}
+
+/** Filtro: i sottotitoli dell'utente e, se attivo, quelli del suo spazio di lavoro. */
+function visibleTo({ id, workspace }: User): string {
+  return workspace?.active ? `userId.eq.${id},workspaceId.eq.${workspace.id}` : `userId.eq.${id}`
+}
+
 export async function saveSubtitle(
-  userId: string,
+  user: User,
   {
     videoId,
     videoTitle,
@@ -177,6 +191,8 @@ export async function saveSubtitle(
   }
 ): Promise<Subtitle> {
   const supabase = getSupabase()
+  const userId = user.id
+  const workspaceId = writableWorkspaceId(user)
   const { data: existing, error: lookupError } = await supabase
     .from('subtitles')
     .select('id')
@@ -194,6 +210,7 @@ export async function saveSubtitle(
       .update({
         lines: lines || [],
         ...(videoTitle ? { videoTitle } : {}),
+        ...(workspaceId ? { workspaceId } : {}),
         updatedAt: new Date().toISOString(),
       })
       .eq('id', existing.id)
@@ -214,6 +231,7 @@ export async function saveSubtitle(
       language: language || 'it',
       lines: lines || [],
       thumbnail: thumbnail || '',
+      workspaceId,
     })
     .select()
     .single()
@@ -222,12 +240,12 @@ export async function saveSubtitle(
   return data as Subtitle
 }
 
-export async function getUserSubtitles(userId: string): Promise<Subtitle[]> {
+export async function getUserSubtitles(user: User): Promise<Subtitle[]> {
   const supabase = getSupabase()
   const { data, error } = await supabase
     .from('subtitles')
     .select('*')
-    .eq('userId', userId)
+    .or(visibleTo(user))
     .order('updatedAt', { ascending: false })
 
   if (error) throw new Error(error.message)
@@ -236,33 +254,44 @@ export async function getUserSubtitles(userId: string): Promise<Subtitle[]> {
 
 export async function getUserSubtitle(
   subtitleId: string,
-  userId: string
+  user: User
 ): Promise<Subtitle | null> {
   const { data, error } = await getSupabase()
     .from('subtitles')
     .select('*')
     .eq('id', subtitleId)
-    .eq('userId', userId)
+    .or(visibleTo(user))
     .maybeSingle()
 
   if (error) throw new Error(error.message)
   return data as Subtitle | null
 }
 
-export async function deleteSubtitle(
-  subtitleId: string,
-  userId: string
-): Promise<boolean> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('subtitles')
-    .delete()
-    .eq('id', subtitleId)
-    .eq('userId', userId)
-    .select('id')
+/** Ognuno elimina i propri; admin e proprietario anche quelli dello spazio di lavoro. */
+export function canDeleteSubtitle(user: User, subtitle: Subtitle): boolean {
+  return (
+    subtitle.userId === user.id ||
+    (!!user.workspace?.active &&
+      subtitle.workspaceId === user.workspace.id &&
+      hasRole(user.workspace.role, 'admin'))
+  )
+}
 
+/** Restituisce il sottotitolo eliminato, o null se non c'è o non si può eliminare. */
+export async function deleteSubtitle(subtitleId: string, user: User): Promise<Subtitle | null> {
+  const subtitle = UUID.test(subtitleId) ? await getUserSubtitle(subtitleId, user) : null
+  if (!subtitle || !canDeleteSubtitle(user, subtitle)) return null
+  const { error } = await getSupabase().from('subtitles').delete().eq('id', subtitleId)
   if (error) throw new Error(error.message)
-  return data.length > 0
+  return subtitle
+}
+
+/** Email di chi ha salvato i sottotitoli, per mostrarne l'autore ai colleghi. */
+export async function getUserEmails(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map()
+  const { data, error } = await getSupabase().from('users').select('id, email').in('id', ids)
+  if (error) throw new Error(error.message)
+  return new Map(data.map((u) => [u.id, u.email]))
 }
 
 export async function saveInboundEmail(data: {

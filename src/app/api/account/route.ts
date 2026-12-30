@@ -38,9 +38,10 @@ export async function GET(request: Request) {
     translationsLimit?: number | 'unlimited'
     translationsRemaining?: number | null
   } = {
-    plan: user.subscriptionPlan || 'free',
+    // Chi fa parte di uno spazio Pro ne ha tutti i vantaggi
+    plan: user.workspace?.active ? 'team' : user.subscriptionPlan || 'free',
     translatedVideosCount: user.translatedVideosCount || 0,
-    subscriptionStatus: user.subscriptionStatus || 'none',
+    subscriptionStatus: user.workspace?.active ? 'active' : user.subscriptionStatus || 'none',
   }
 
   // Quota traduzioni mensile calcolata lato server (il popup non deve più
@@ -63,6 +64,15 @@ export async function GET(request: Request) {
       hasPassword,
     },
     plan: planInfo,
+    // Marchio da mostrare nel popup dell'estensione
+    workspace: user.workspace?.active
+      ? {
+          name: user.workspace.name,
+          brandColor: user.workspace.brandColor,
+          brandLogo: user.workspace.brandLogo,
+          role: user.workspace.role,
+        }
+      : null,
   })
 }
 

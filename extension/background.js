@@ -248,7 +248,7 @@ async function getAccountInfo() {
   const resp = await apiFetch('/api/account');
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) throw httpError(data.error || `Errore del server (${resp.status})`, resp.status);
-  return { success: true, plan: data.plan };
+  return { success: true, plan: data.plan, workspace: data.workspace };
 }
 
 async function checkAuth() {

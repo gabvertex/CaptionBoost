@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server'
-import { getUserSubtitle } from '@/lib/db'
+import { getUserSubtitle, UUID } from '@/lib/db'
 import { authenticateApiKey } from '@/lib/developer'
 import { EXPORT_FORMATS, exportSubtitles } from '@/lib/subtitle-export'
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 export async function GET(
   request: Request,
@@ -25,7 +23,7 @@ export async function GET(
     }
 
     const { id } = await params
-    const subtitle = UUID.test(id) ? await getUserSubtitle(id, auth.user.id) : null
+    const subtitle = UUID.test(id) ? await getUserSubtitle(id, auth.user) : null
     if (!subtitle) {
       return NextResponse.json({ error: 'Subtitle not found.' }, { status: 404 })
     }

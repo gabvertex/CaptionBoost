@@ -8,7 +8,7 @@ export async function GET(request: Request) {
     if ('error' in auth) {
       return NextResponse.json({ error: auth.error }, { status: auth.status })
     }
-    const subtitles = await getUserSubtitles(auth.user.id)
+    const subtitles = await getUserSubtitles(auth.user)
     return NextResponse.json({
       subtitles: subtitles.map(({ id, videoId, videoTitle, language, lines, updatedAt }) => ({
         id,

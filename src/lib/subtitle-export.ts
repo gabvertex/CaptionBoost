@@ -59,3 +59,19 @@ export function exportSubtitles(format: ExportFormat, lines: Line[]): string {
     lines.map((l) => ({ ...l, text: l.text.replace(/\r/g, '').replace(/\n{2,}/g, '\n') }))
   )
 }
+
+/** Scarica il file dal browser. */
+export function downloadSubtitle(
+  sub: { videoTitle?: string; language: string; lines: Line[] },
+  format: ExportFormat
+): void {
+  const blob = new Blob([exportSubtitles(format, sub.lines)], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${(sub.videoTitle || 'sottotitoli').replace(/[\\/:*?"<>|]/g, '_')}-${sub.language}.${format.toLowerCase()}`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}

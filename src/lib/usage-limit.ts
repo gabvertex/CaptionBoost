@@ -1,5 +1,5 @@
 import { getSupabase } from '@/lib/supabase'
-import { PRICING_CONFIG } from '@/lib/plans'
+import { hasOwnPlan, PRICING_CONFIG } from '@/lib/plans'
 import { getAuthenticatedUser } from '@/lib/get-user'
 import type { User } from '@/lib/types'
 
@@ -12,13 +12,9 @@ export function monthKey(date: Date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
-/** Un piano è "a pagamento" solo se l'abbonamento risulta attivo. */
+/** Ha i vantaggi a pagamento chi ha un abbonamento attivo o fa parte di uno spazio Pro. */
 export function isPaidUser(user: User): boolean {
-  return (
-    user.subscriptionStatus === 'active' &&
-    !!user.subscriptionPlan &&
-    user.subscriptionPlan !== 'free'
-  )
+  return hasOwnPlan(user) || !!user.workspace?.active
 }
 
 /** Limite traduzioni/mese: 50 per il piano free, illimitato per i piani a pagamento. */

@@ -36,6 +36,10 @@ export default function PrivacyPage() {
             Account data is stored securely on our servers using industry-standard encryption. Saved subtitles are stored in your account and can be deleted at any time. We implement appropriate technical measures to protect your data against unauthorized access.
           </p>
 
+          <p>
+            If you join a workspace, its members can see the subtitles you save there and your email address, and its admins can see an activity log (who did what, and when). A member can create a public link to a workspace subtitle: anyone with the link can see it until the link is disabled. Questions you send to the support assistant are processed by the same AI service and are not stored.
+          </p>
+
           <h2 className="text-xl font-semibold text-slate-900 mt-8">4. Third-Party Services</h2>
           <p>
             We use Stripe for payment processing, Supabase for database hosting, Gmail to send sign-in and password reset codes, and xKiro for cloud AI processing (it forwards the caption text to the AI model that translates it). Each service has its own privacy policy governing data handling. We do not share your personal data beyond what is necessary for these services to operate.

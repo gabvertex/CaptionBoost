@@ -112,10 +112,26 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // --- Account ---
 
+  /** Marchio dello spazio di lavoro Pro al posto di CaptionBoost. */
+  function showBrand(workspace) {
+    if (!workspace) return;
+    $("brand").textContent = workspace.name;
+    if (workspace.brandColor) $("brand").style.borderBottom = `3px solid ${workspace.brandColor}`;
+    $("brand").style.color = "#0f172a";
+    if (workspace.brandLogo?.startsWith("data:image/")) {
+      const logo = document.createElement("img");
+      logo.src = workspace.brandLogo;
+      logo.alt = "";
+      logo.style.cssText = "height:24px;max-width:90px;object-fit:contain;vertical-align:middle;margin-right:8px";
+      $("brand").prepend(logo);
+    }
+  }
+
   // La quota arriva solo dal server: un contatore locale sarebbe manipolabile (spec §7).
   async function loadQuota() {
     const resp = await chrome.runtime.sendMessage({ action: "getAccountInfo" }).catch(() => null);
     const plan = resp?.plan;
+    showBrand(resp?.workspace);
     if (!plan) {
       $("quota-label").textContent = "Dati non disponibili";
       return;

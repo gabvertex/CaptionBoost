@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import SubtitleCustomizer from "@/components/SubtitleCustomizer";
+import SupportChat from "@/components/SupportChat";
 
 interface Profile {
   name: string;
@@ -45,6 +46,7 @@ export default function SettingsPage() {
   const { t, language, changeLanguage } = useLanguage();
 
   const [profile, setProfile] = useState<Profile>({ name: "", email: "", hasPassword: false });
+  const [paid, setPaid] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
@@ -72,6 +74,7 @@ export default function SettingsPage() {
           email: data.user.email || "",
           hasPassword: Boolean(data.user.hasPassword),
         });
+        setPaid(data.plan.subscriptionStatus === "active" && data.plan.plan !== "free");
       } catch (err) {
         setError((err as Error).message || "Non è stato possibile caricare le impostazioni.");
       } finally {
@@ -375,6 +378,8 @@ export default function SettingsPage() {
             </form>
           )}
         </div>
+
+        <SupportChat paid={paid} />
 
         <div className="bg-white rounded-2xl border border-slate-100 p-6 sm:p-8 shadow-sm hover:shadow-md hover:border-primary/20 transition-all duration-300">
           <div className="flex items-center gap-3 mb-6">

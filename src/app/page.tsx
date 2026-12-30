@@ -226,6 +226,9 @@ export default function Home() {
                           <Link href="/account" className="block px-4 py-2 text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50">
                             {t("mySubtitles")}
                           </Link>
+                          <Link href="/workspace" className="block px-4 py-2 text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50">
+                            {t("wsTitle")}
+                          </Link>
                           <div className="mt-1 pt-1 border-t border-slate-50">
                             <button
                               onClick={async () => { setShowUserMenu(false); await signOut(); router.push("/login"); }}
@@ -292,6 +295,9 @@ export default function Home() {
                     </Link>
                     <Link href="/account" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-xl">
                       {t("mySubtitles")}
+                    </Link>
+                    <Link href="/workspace" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-xl">
+                      {t("wsTitle")}
                     </Link>
                     <button onClick={async () => { setMobileMenuOpen(false); await signOut(); router.push("/login"); }} className="w-full text-left px-4 py-3 text-sm font-bold text-rose-600 hover:bg-rose-50 rounded-xl">
                       {t("logout")}

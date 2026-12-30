@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'crypto'
 import { findUserByApiKeyHash, updateUser } from '@/lib/db'
 import { isPaidUser } from '@/lib/usage-limit'
 import { sendWebhook } from '@/lib/webhook'
+import { logAudit, withWorkspace } from '@/lib/workspace'
 import type { Subtitle, User } from '@/lib/types'
 
 const hashKey = (key: string) => createHash('sha256').update(key).digest('hex')
@@ -21,14 +22,23 @@ export async function authenticateApiKey(
   request: Request
 ): Promise<{ user: User } | { error: string; status: number }> {
   const key = request.headers.get('Authorization')?.match(/^Bearer (cb_[\w-]{43})$/)?.[1]
-  const user = key ? await findUserByApiKeyHash(hashKey(key)) : null
-  if (!user) return { error: 'Invalid or missing API key.', status: 401 }
+  const owner = key ? await findUserByApiKeyHash(hashKey(key)) : null
+  if (!owner) return { error: 'Invalid or missing API key.', status: 401 }
+  const user = await withWorkspace(owner)
   if (!isPaidUser(user)) return { error: 'API access requires an active paid plan.', status: 403 }
   return { user }
 }
 
-/** Avvisa il webhook dell'utente, se ne ha impostato uno. */
-export async function notifySubtitleSaved(user: User, subtitle: Subtitle): Promise<void> {
+/** Dopo un salvataggio: registro dello spazio di lavoro e webhook dell'utente. */
+export async function onSubtitleSaved(user: User, subtitle: Subtitle): Promise<void> {
+  if (subtitle.workspaceId) {
+    await logAudit(subtitle.workspaceId, user.email, 'subtitle.saved', {
+      videoId: subtitle.videoId,
+      title: subtitle.videoTitle,
+      language: subtitle.language,
+      lines: subtitle.lines.length,
+    })
+  }
   if (!user.webhookUrl || !user.webhookSecret || !isPaidUser(user)) return
   const { id, videoId, videoTitle, language, lines, updatedAt } = subtitle
   await sendWebhook({ url: user.webhookUrl, secret: user.webhookSecret }, 'subtitles.saved', {

@@ -11,6 +11,8 @@ import { motion } from "framer-motion";
 import {
   Subtitles,
   ExternalLink,
+  Link2,
+  Link2Off,
   Trash2,
   Clock,
   Globe,
@@ -25,9 +27,11 @@ import {
   Zap,
   ArrowRight,
 } from "lucide-react";
+import Notice, { type NoticeMessage } from "@/components/Notice";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { callApi } from "@/lib/api-client";
 import { PRICING_CONFIG } from "@/lib/plans";
-import { EXPORT_FORMATS, exportSubtitles, type ExportFormat } from "@/lib/subtitle-export";
+import { downloadSubtitle, EXPORT_FORMATS, type ExportFormat } from "@/lib/subtitle-export";
 
 function formatDate(dateString: string, locale: string) {
   const date = new Date(dateString);
@@ -54,6 +58,10 @@ interface Subtitle {
   language: string;
   lines: SubtitleLine[];
   updatedAt: string;
+  shareToken?: string | null;
+  inWorkspace: boolean;
+  author: string | null;
+  canDelete: boolean;
 }
 
 interface PlanInfo {
@@ -175,6 +183,8 @@ export default function AccountPage() {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
   const [plan, setPlan] = useState<PlanInfo | null>(null);
+  const [canShare, setCanShare] = useState(false);
+  const [notice, setNotice] = useState<NoticeMessage | null>(null);
 
 
   useEffect(() => {
@@ -207,6 +217,7 @@ export default function AccountPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
         setPlan(data.plan || null);
+        setCanShare(!!data.workspace && data.workspace.role !== "viewer");
       } catch (err) {
         console.error("Errore caricamento piano:", err);
       }
@@ -236,6 +247,25 @@ export default function AccountPage() {
     }
   };
 
+  const handleShare = async (sub: Subtitle, share: boolean) => {
+    try {
+      const { shareToken } = await callApi("/api/workspace/share", "POST", { id: sub.id, share });
+      setSubtitles((prev) => prev.map((s) => (s.id === sub.id ? { ...s, shareToken } : s)));
+      if (!share) {
+        setNotice({ text: "shareStopped", isError: false });
+        return;
+      }
+      const link = `${location.origin}/s/${shareToken}`;
+      // Senza permesso per gli appunti il link si mostra da copiare a mano
+      await navigator.clipboard.writeText(link).then(
+        () => setNotice({ text: "shareCopied", isError: false }),
+        () => setNotice({ text: link, isError: false })
+      );
+    } catch (err) {
+      setNotice({ text: (err as Error).message, isError: true });
+    }
+  };
+
   const exportFormats = PRICING_CONFIG.limits[isPaidPlan(plan) ? "pro" : "free"].exportFormats;
 
   const handleExport = (sub: Subtitle, format: ExportFormat) => {
@@ -243,15 +273,7 @@ export default function AccountPage() {
       router.push("/pricing");
       return;
     }
-    const blob = new Blob([exportSubtitles(format, sub.lines)], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(sub.videoTitle || "sottotitoli").replace(/[\\/:*?"<>|]/g, "_")}-${sub.language}.${format.toLowerCase()}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadSubtitle(sub, format);
   };
 
   const filtered = subtitles.filter(
@@ -338,6 +360,8 @@ export default function AccountPage() {
 
         {plan && <TranslationQuotaCard plan={plan} />}
 
+        {notice && <div className="mb-6"><Notice message={notice} /></div>}
+
         {error && (
           <div className="mb-6 flex items-center gap-2 p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -418,6 +442,7 @@ export default function AccountPage() {
                               <Clock className="w-3 h-3" />
                               {formatDate(sub.updatedAt, language)}
                             </span>
+                            {sub.author && <span className="break-all">{t("sharedBy")} {sub.author}</span>}
                           </div>
                         </div>
 
@@ -435,6 +460,24 @@ export default function AccountPage() {
                               </option>
                             ))}
                           </select>
+                          {canShare && sub.inWorkspace && (
+                            <button
+                              onClick={() => handleShare(sub, true)}
+                              className={`p-2 rounded-lg hover:text-primary hover:bg-primary-50 transition-all ${sub.shareToken ? "text-primary" : "text-slate-400"}`}
+                              title={t("shareCreate")}
+                            >
+                              <Link2 className="w-4 h-4" />
+                            </button>
+                          )}
+                          {canShare && sub.inWorkspace && sub.shareToken && (
+                            <button
+                              onClick={() => handleShare(sub, false)}
+                              className="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-all"
+                              title={t("shareStop")}
+                            >
+                              <Link2Off className="w-4 h-4" />
+                            </button>
+                          )}
                           {sub.videoUrl && (
                             <a
                               href={sub.videoUrl}
@@ -446,7 +489,7 @@ export default function AccountPage() {
                               <ExternalLink className="w-4 h-4" />
                             </a>
                           )}
-                          <button
+                          {sub.canDelete && <button
                             onClick={() => handleDelete(sub.id)}
                             disabled={deletingId === sub.id}
                             className="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-all disabled:opacity-50"
@@ -457,7 +500,7 @@ export default function AccountPage() {
                             ) : (
                               <Trash2 className="w-4 h-4" />
                             )}
-                          </button>
+                          </button>}
                           <button
                             onClick={() => setExpandedId(expandedId === sub.id ? null : sub.id)}
                             aria-label="Mostra o nascondi le righe"

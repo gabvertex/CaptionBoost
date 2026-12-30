@@ -28,12 +28,12 @@ export const PLANS: Record<string, Plan> = {
     suggested: false,
     features: [
       'Unlimited translations',
-      'AI priority (2x faster processing)',
+      'AI priority (up to 1.5x faster processing)',
       'All export formats (SRT, VTT, ASS, SBV, JSON)',
       'Cloud storage 180 days',
       'API access + webhooks',
       'Multi-device sync',
-      'Priority support 24/7',
+      '24/7 AI assistant + email support',
     ],
   },
   team: {
@@ -56,6 +56,22 @@ export const PLANS: Record<string, Plan> = {
       'Dedicated support via chat + email',
     ],
   },
+}
+
+/** Voce dell'abbonamento Stripe con i posti in più del piano Pro. */
+export const EXTRA_SEAT_ITEM = 'extra_seat'
+export const EXTRA_SEAT_PRICE = 4
+
+/** Vero se l'utente paga di persona un piano attivo (quello indicato, o uno qualsiasi). */
+export function hasOwnPlan(
+  user: { subscriptionPlan: string; subscriptionStatus: string | null },
+  plan?: string
+): boolean {
+  return (
+    user.subscriptionStatus === 'active' &&
+    !!user.subscriptionPlan &&
+    (plan ? user.subscriptionPlan === plan : user.subscriptionPlan !== 'free')
+  )
 }
 
 export const PLANS_ORDERED: Plan[] = [PLANS.pro, PLANS.team]
@@ -84,12 +100,12 @@ const PLANS_IT: Record<string, Partial<Plan>> = {
     cta: 'Scegli Starter',
     features: [
       'Traduzioni illimitate',
-      'Priorità AI (elaborazione 2x più veloce)',
+      'Priorità AI (elaborazione fino a 1,5x più veloce)',
       'Tutti i formati di export (SRT, VTT, ASS, SBV, JSON)',
       'Archiviazione cloud 180 giorni',
       'Accesso API + webhook',
       'Sincronizzazione multi-dispositivo',
-      'Supporto prioritario 24/7',
+      'Assistente AI 24/7 + supporto via email',
     ],
   },
   team: {

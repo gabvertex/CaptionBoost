@@ -1,7 +1,8 @@
 import { after, NextResponse } from 'next/server'
-import { AiError, callAI } from '@/lib/ai-provider'
+import { streamParallel } from '@/lib/ai-parallel'
+import { AiError } from '@/lib/ai-provider'
 import { saveSubtitle } from '@/lib/db'
-import { authenticateApiKey, notifySubtitleSaved } from '@/lib/developer'
+import { authenticateApiKey, onSubtitleSaved } from '@/lib/developer'
 import { isSupportedLanguage, languageName } from '@/lib/languages'
 import { applyTranslation, buildTranslationPrompt, cleanLines } from '@/lib/subtitle-lines'
 import { fetchTranscript, VIDEO_ID } from '@/lib/transcript'
@@ -34,7 +35,10 @@ export async function POST(request: Request) {
     const prompt = buildTranslationPrompt(source, languageName(targetLanguage))
     if (prompt.length > MAX_PROMPT_CHARS) return fail('The subtitles are too long.', 413)
 
-    const response = await callAI({ prompt, targetLanguage, signal: request.signal })
+    let response = ''
+    for await (const text of streamParallel({ prompt, targetLanguage, signal: request.signal })) {
+      response += text
+    }
     const { lines, translated, complete } = applyTranslation(source, response)
     if (translated === 0) return fail('The AI did not return valid subtitles. Try again.', 502)
     await incrementTranslationUsage(auth.user.id)
@@ -42,7 +46,7 @@ export async function POST(request: Request) {
     // Come nell'estensione, una traduzione parziale non finisce nell'account
     let id = null
     if (complete) {
-      const subtitle = await saveSubtitle(auth.user.id, {
+      const subtitle = await saveSubtitle(auth.user, {
         videoId,
         videoTitle: typeof body.videoTitle === 'string' ? body.videoTitle.slice(0, 300) : undefined,
         videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
@@ -51,7 +55,7 @@ export async function POST(request: Request) {
         thumbnail: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
       })
       id = subtitle.id
-      after(() => notifySubtitleSaved(auth.user, subtitle))
+      after(() => onSubtitleSaved(auth.user, subtitle))
     }
     return NextResponse.json({ id, videoId, language: targetLanguage, complete, lines })
   } catch (error) {

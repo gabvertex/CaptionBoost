@@ -71,6 +71,8 @@ src/
 │   ├── page.tsx           # Landing page (con demo sottotitoli statici)
 │   ├── api/               # API routes (auth, stripe, account, ai, qa, transcript, feedback) e API pubblica in v1/
 │   ├── developers/        # Chiave API, webhook e documentazione dell'API
+│   ├── workspace/         # Spazio di lavoro Pro: persone, ruoli, marchio, report, registro
+│   ├── s/[token]/         # Pagina pubblica di un sottotitolo con il marchio dello spazio
 │   ├── auth/              # Route /auth/callback (scambio codice OAuth Supabase)
 │   ├── login/             # Login
 │   ├── signup/            # Registrazione
@@ -90,6 +92,8 @@ src/
     ├── languages.ts       # Nomi delle lingue
     ├── demo-subtitles.ts  # Dati demo statici (trascrizioni reali + traduzione IT)
     ├── db.ts              # CRUD con Supabase
+    ├── workspace.ts       # Spazi di lavoro, inviti e registro (regole pure in workspace-rules.ts)
+    ├── ai-parallel.ts     # Traduzione in due metà per i piani a pagamento
     ├── email.ts           # Invio email
     ├── plans.ts           # Piani prezzo
     └── types.ts           # Tipi condivisi

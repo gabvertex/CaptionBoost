@@ -1,6 +1,7 @@
 import { findUserById, verifyToken } from '@/lib/db'
 import { createServerSupabase } from '@/lib/supabase-server'
 import { ensureUserProfile } from '@/lib/auth'
+import { withWorkspace } from '@/lib/workspace'
 import type { User } from '@/lib/types'
 
 /**
@@ -16,7 +17,8 @@ export async function getAuthenticatedUser(
   const authHeader = request?.headers.get('Authorization')
   if (authHeader?.startsWith('Bearer ')) {
     const decoded = await verifyToken(authHeader.substring(7))
-    return { user: decoded?.id ? await findUserById(decoded.id) : null }
+    const user = decoded?.id ? await findUserById(decoded.id) : null
+    return { user: user && (await withWorkspace(user)) }
   }
 
   const supabase = await createServerSupabase()
@@ -24,5 +26,6 @@ export async function getAuthenticatedUser(
     data: { user: authUser },
   } = await supabase.auth.getUser()
 
-  return { user: authUser ? await ensureUserProfile(authUser) : null }
+  const user = authUser ? await ensureUserProfile(authUser) : null
+  return { user: user && (await withWorkspace(user)) }
 }

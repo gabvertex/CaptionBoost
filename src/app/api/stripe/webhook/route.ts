@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { findUserById, updateUser } from '@/lib/db'
-import { PLANS } from '@/lib/plans'
+import { EXTRA_SEAT_ITEM, PLANS } from '@/lib/plans'
+import { getSupabase } from '@/lib/supabase'
 
 const stripe = process.env.STRIPE_SECRET_KEY
   ? new Stripe(process.env.STRIPE_SECRET_KEY)
@@ -46,6 +47,14 @@ async function syncSubscription(
       subscription.status === 'trialing' ? 'active' : subscription.status,
     subscriptionId,
   })
+
+  // Posti in più del piano Pro, anche se cambiati dalla dashboard di Stripe
+  const seats = subscription.items.data.find((i) => i.metadata?.type === EXTRA_SEAT_ITEM)
+  const { error } = await getSupabase()
+    .from('workspaces')
+    .update({ extraSeats: seats?.quantity || 0 })
+    .eq('ownerId', user.id)
+  if (error) throw new Error(error.message)
 }
 
 export async function POST(request: Request) {
