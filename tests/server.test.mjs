@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spokenTrackFirst } from '../src/lib/spoken-track.ts'
+import { sendCodeViaFormSubmit } from '../src/lib/formsubmit.ts'
 import { safeNextPath } from '../src/lib/safe-next-path.ts'
 import { calculateAnnualPrice, getPlanById } from '../src/lib/plans.ts'
 import { AiError, callAI, DEFAULT_MODELS, readSse, resolveModel } from '../src/lib/ai-provider.ts'
@@ -20,6 +21,7 @@ test('prezzi e piani', () => {
 test('i modelli spenti vengono sostituiti', () => {
   assert.equal(resolveModel('gemini', 'gemini-2.0-flash'), DEFAULT_MODELS.gemini)
   assert.equal(resolveModel('openai', 'gpt-6-luna'), 'gpt-6-luna')
+  assert.equal(resolveModel('xkiro', 'llama3.2'), DEFAULT_MODELS.xkiro)
 })
 
 test('legge gli eventi SSE con \\r\\n e senza riga finale', async () => {
@@ -63,4 +65,26 @@ test('la trascrizione usa la lingua parlata, meglio se scritta a mano', () => {
   assert.deepEqual(spokenTrackFirst([ar, enAuto, enGb]), [enGb, ar, enAuto])
   assert.deepEqual(spokenTrackFirst([ar, enAuto]), [enAuto, ar])
   assert.deepEqual(spokenTrackFirst([ar]), [ar])
+})
+
+test('FormSubmit: copia al solo utente, successo solo se confermato', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  process.env.FORMSUBMIT_EMAIL = 'owner@example.com'
+  t.after(() => { delete process.env.FORMSUBMIT_EMAIL })
+  const sent = []
+  let success = 'true'
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    sent.push({ url, body: JSON.parse(init.body) })
+    return Response.json({ success, message: 'This form needs Activation.' })
+  })
+  const send = (to) => sendCodeViaFormSubmit(to, 'Oggetto', 'Testo', '123456')
+
+  assert.equal(await send('utente@example.com'), true)
+  assert.equal(sent[0].url, 'https://formsubmit.co/ajax/owner%40example.com')
+  assert.equal(sent[0].body._cc, 'utente@example.com')
+  assert.equal(sent[0].body.Codice, '123456')
+  success = 'false'
+  assert.equal(await send('utente@example.com'), false, 'modulo non ancora attivato')
+  assert.equal(await send('utente@example.com,altro@example.com'), false)
+  assert.equal(sent.length, 2, 'un elenco di indirizzi non parte')
 })
