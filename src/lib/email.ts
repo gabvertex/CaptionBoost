@@ -1,11 +1,17 @@
 import { sendEmail } from './resend'
 
+/** Permette di provare l'accesso in locale senza Resend. Mai in produzione. */
+function logCodeInDev(email: string, code: string) {
+  if (process.env.NODE_ENV === 'development' && !process.env.RESEND_API_KEY) {
+    console.log('\n📧 Codice per', email, '→', code, '\n')
+  }
+}
+
 export async function sendLoginCodeEmail(
   email: string,
   code: string
 ): Promise<boolean> {
-  // Stampa il codice nel terminale per testare l'accesso senza Resend configurato
-  console.log('\n📧 LOGIN CODE per', email, '→', code, '\n')
+  logCodeInDev(email, code)
 
   const result = await sendEmail({
     to: email,
@@ -34,7 +40,7 @@ export async function sendLoginCodeEmail(
   })
 
   // In dev (senza chiave) il codice è già stato stampato nel terminale
-  return result.sent || Boolean(result.dev)
+  return result.sent || (process.env.NODE_ENV === 'development' && Boolean(result.dev))
 }
 
 export async function sendPasswordResetEmail(
@@ -45,18 +51,20 @@ export async function sendPasswordResetEmail(
     process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
   const resetUrl = `${appUrl}/reset-password?email=${encodeURIComponent(email)}`
 
+  logCodeInDev(email, code)
+
   const result = await sendEmail({
     to: email,
-    subject: 'Password Reset - CaptionBoost',
+    subject: 'Reimposta la password - CaptionBoost',
     html: `
       <div style="font-family: -apple-system, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
         <div style="text-align: center; margin-bottom: 32px;">
           <h1 style="font-size: 24px; color: #0f172a; margin: 0;">CaptionBoost</h1>
         </div>
         <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px;">
-          <h2 style="font-size: 20px; color: #0f172a; margin: 0 0 8px;">Password Reset</h2>
+          <h2 style="font-size: 20px; color: #0f172a; margin: 0 0 8px;">Reimposta la password</h2>
           <p style="color: #64748b; margin: 0 0 24px; line-height: 1.5;">
-            Use the code below to reset your password. This code expires in 10 minutes.
+            Usa il codice qui sotto per scegliere una nuova password. Il codice scade tra 10 minuti.
           </p>
           <div style="text-align: center; margin-bottom: 24px;">
             <div style="display: inline-block; background: #EDF4FF; border: 2px dashed #4C94FF; border-radius: 12px; padding: 16px 32px; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #4C94FF;">
@@ -64,20 +72,20 @@ export async function sendPasswordResetEmail(
             </div>
           </div>
           <p style="color: #64748b; margin: 0 0 24px; line-height: 1.5;">
-            Or click the button below to reset your password:
+            Inseriscilo nella pagina che si apre da questo pulsante:
           </p>
           <div style="text-align: center; margin-bottom: 24px;">
             <a href="${resetUrl}" style="display: inline-block; background: #4C94FF; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 12px; font-weight: 600; font-size: 16px;">
-              Reset Password
+              Reimposta password
             </a>
           </div>
           <p style="color: #94a3b8; font-size: 13px; margin: 0; text-align: center;">
-            If you didn't request this, you can safely ignore this email.
+            Se non hai richiesto tu il reset, puoi ignorare questa email.
           </p>
         </div>
       </div>
     `,
   })
 
-  return result.sent || Boolean(result.dev)
+  return result.sent || (process.env.NODE_ENV === 'development' && Boolean(result.dev))
 }

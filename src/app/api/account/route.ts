@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server'
-import bcrypt from 'bcryptjs'
-import { updateUser, updateUserPassword } from '@/lib/db'
+import { sanitizeUser, updateUser } from '@/lib/db'
 import { getAuthenticatedUser } from '@/lib/get-user'
 import { createServerSupabase } from '@/lib/supabase-server'
 import { checkTranslationLimit } from '@/lib/usage-limit'
+
+function hasEmailLogin(
+  authUser: { app_metadata?: { provider?: string; providers?: string[] } } | null
+): boolean {
+  const meta = authUser?.app_metadata
+  return (meta?.providers || [meta?.provider]).includes('email')
+}
 
 export async function GET(request: Request) {
   const { user } = await getAuthenticatedUser(request)
@@ -11,23 +17,21 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  // Con Supabase Auth la password è gestita da Supabase: la rileviamo dal provider
-  // dell'utente (email = password, google = accesso sociale).
-  let hasPassword = Boolean(user.password)
+  // La password è gestita da Supabase: c'è solo se tra i metodi di accesso
+  // dell'utente figura l'email (può averne anche altri, come Google).
+  let hasPassword = false
   try {
     const supabase = await createServerSupabase()
     const {
       data: { user: authUser },
     } = await supabase.auth.getUser()
-    if (authUser?.app_metadata?.provider === 'email') hasPassword = true
-    if (authUser?.app_metadata?.provider === 'google') hasPassword = false
-  } catch {
-    // nessuna sessione Supabase: resta il valore legacy
+    hasPassword = hasEmailLogin(authUser)
+  } catch (error) {
+    console.error('Account auth lookup error:', error)
   }
 
   const planInfo: {
     plan: string
-    maxVideos: number
     translatedVideosCount: number
     subscriptionStatus: string
     translationsUsed?: number
@@ -35,7 +39,6 @@ export async function GET(request: Request) {
     translationsRemaining?: number | null
   } = {
     plan: user.subscriptionPlan || 'free',
-    maxVideos: user.planMaxVideos || 10,
     translatedVideosCount: user.translatedVideosCount || 0,
     subscriptionStatus: user.subscriptionStatus || 'none',
   }
@@ -73,17 +76,21 @@ export async function PATCH(request: Request) {
     const { name } = await request.json() as { name?: string }
     if (!name || typeof name !== 'string' || name.trim().length < 2) {
       return NextResponse.json(
-        { error: 'Name must be at least 2 characters' },
+        { error: 'Il nome deve avere almeno 2 caratteri.' },
         { status: 400 }
       )
     }
 
-    const updated = await updateUser(user.id, { name: name.trim() })
-    return NextResponse.json({ user: updated })
+    const cleanName = name.trim().slice(0, 100)
+    const updated = await updateUser(user.id, { name: cleanName })
+    // Il menu del sito legge il nome dalla sessione Supabase
+    const supabase = await createServerSupabase()
+    await supabase.auth.updateUser({ data: { name: cleanName } })
+    return NextResponse.json({ user: sanitizeUser(updated) })
   } catch (error) {
     console.error('Account profile update error:', error)
     return NextResponse.json(
-      { error: 'Failed to update profile' },
+      { error: 'Non è stato possibile salvare il profilo.' },
       { status: 500 }
     )
   }
@@ -107,83 +114,51 @@ export async function PUT(request: Request) {
       newPassword.length < 8
     ) {
       return NextResponse.json(
-        { error: 'New password must be at least 8 characters' },
+        { error: 'La nuova password deve avere almeno 8 caratteri.' },
         { status: 400 }
       )
     }
 
     if (!currentPassword || typeof currentPassword !== 'string') {
       return NextResponse.json(
-        { error: 'Current password is required' },
+        { error: 'Inserisci la password attuale.' },
         { status: 400 }
       )
     }
 
-    // Percorso Supabase Auth (web): la password è gestita da Supabase
-    try {
-      const supabase = await createServerSupabase()
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser()
+    const supabase = await createServerSupabase()
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser()
 
-      if (authUser) {
-        if (authUser.app_metadata?.provider === 'google') {
-          return NextResponse.json(
-            { error: 'Password change is not available for this account' },
-            { status: 400 }
-          )
-        }
-
-        const { error: verifyErr } = await supabase.auth.signInWithPassword({
-          email: authUser.email || '',
-          password: currentPassword,
-        })
-        if (verifyErr) {
-          return NextResponse.json(
-            { error: 'Current password is incorrect' },
-            { status: 400 }
-          )
-        }
-
-        const { error: updateErr } = await supabase.auth.updateUser({
-          password: newPassword,
-        })
-        if (updateErr) {
-          console.error('Supabase password update error:', updateErr)
-          return NextResponse.json(
-            { error: 'Failed to update password' },
-            { status: 500 }
-          )
-        }
-
-        return NextResponse.json({ message: 'Password updated successfully' })
-      }
-    } catch (error) {
-      console.error('Supabase password update error:', error)
-    }
-
-    // Percorso legacy (token Bearer / utenti con password nella tabella users)
-    if (!user.password) {
+    if (!authUser?.email || !hasEmailLogin(authUser)) {
       return NextResponse.json(
-        { error: 'Password change is not available for this account' },
+        { error: 'Il cambio password non è disponibile per questo account.' },
         { status: 400 }
       )
     }
 
-    const isValid = await bcrypt.compare(currentPassword, user.password)
-    if (!isValid) {
+    const { error: verifyErr } = await supabase.auth.signInWithPassword({
+      email: authUser.email,
+      password: currentPassword,
+    })
+    if (verifyErr) {
       return NextResponse.json(
-        { error: 'Current password is incorrect' },
+        { error: 'La password attuale non è corretta.' },
         { status: 400 }
       )
     }
 
-    await updateUserPassword(user.id, newPassword)
-    return NextResponse.json({ message: 'Password updated successfully' })
+    const { error: updateErr } = await supabase.auth.updateUser({
+      password: newPassword,
+    })
+    if (updateErr) throw updateErr
+
+    return NextResponse.json({ message: 'Password aggiornata.' })
   } catch (error) {
     console.error('Account password update error:', error)
     return NextResponse.json(
-      { error: 'Failed to update password' },
+      { error: 'Non è stato possibile aggiornare la password.' },
       { status: 500 }
     )
   }

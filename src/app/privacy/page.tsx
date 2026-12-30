@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "Come CaptionBoost raccoglie e usa i dati.",
+};
 
 export default function PrivacyPage() {
   return (
@@ -32,7 +38,7 @@ export default function PrivacyPage() {
 
           <h2 className="text-xl font-semibold text-slate-900 mt-8">4. Third-Party Services</h2>
           <p>
-            We use Stripe for payment processing, Supabase for database hosting, and OpenAI for cloud AI fallback. Each service has its own privacy policy governing data handling. We do not share your personal data beyond what is necessary for these services to operate.
+            We use Stripe for payment processing, Supabase for database hosting, and xKiro for cloud AI processing (it forwards the caption text to the AI model that translates it). Each service has its own privacy policy governing data handling. We do not share your personal data beyond what is necessary for these services to operate.
           </p>
 
           <h2 className="text-xl font-semibold text-slate-900 mt-8">5. Your Rights</h2>

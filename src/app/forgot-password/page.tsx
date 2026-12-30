@@ -9,13 +9,11 @@ export default function ForgotPasswordPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [devCode, setDevCode] = useState("");
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
     setMessage("");
-    setDevCode("");
     setLoading(true);
 
     try {
@@ -28,15 +26,12 @@ export default function ForgotPasswordPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to request password reset");
+        throw new Error(data.error);
       }
 
-      setMessage(data.message || "Codice di reset inviato alla tua email.");
-      if (data.dev && data.code) {
-        setDevCode(data.code);
-      }
+      setMessage(data.message);
     } catch (err) {
-      setError((err as Error).message || "An error occurred");
+      setError((err as Error).message || "Si è verificato un errore. Riprova.");
     } finally {
       setLoading(false);
     }
@@ -60,7 +55,7 @@ export default function ForgotPasswordPage() {
             <div className="w-12 h-12 rounded-xl bg-primary-50 flex items-center justify-center mx-auto mb-4">
               <Mail className="w-6 h-6 text-primary" />
             </div>
-            <h1 className="text-3xl font-bold text-slate-900">Reset Password</h1>
+            <h1 className="text-3xl font-bold text-slate-900">Password dimenticata</h1>
             <p className="text-slate-500 mt-2">
               Inserisci la tua email per ricevere un codice di reset
             </p>
@@ -82,15 +77,6 @@ export default function ForgotPasswordPage() {
                 </p>
               </div>
 
-              {devCode && (
-                <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-center">
-                  <p className="text-xs font-medium text-amber-700 mb-2">⚡ Modalità sviluppo</p>
-                  <div className="text-3xl font-mono font-bold text-amber-700 tracking-[0.3em]">
-                    {devCode}
-                  </div>
-                </div>
-              )}
-
               <Link
                 href={`/reset-password?email=${encodeURIComponent(email)}`}
                 className="w-full inline-flex items-center justify-center gap-2 py-3 bg-primary hover:bg-primary text-white rounded-xl font-bold transition-all shadow-lg shadow-primary/25"
@@ -100,7 +86,7 @@ export default function ForgotPasswordPage() {
               </Link>
 
               <button
-                onClick={() => { setMessage(""); setDevCode(""); }}
+                onClick={() => setMessage("")}
                 className="w-full text-sm text-slate-500 hover:text-slate-700 font-medium transition-colors"
               >
                 Invia di nuovo
@@ -119,7 +105,7 @@ export default function ForgotPasswordPage() {
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                   required
                   className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition text-slate-900 placeholder-slate-400 bg-white"
-                  placeholder="you@example.com"
+                  placeholder="nome@esempio.it"
                 />
               </div>
 

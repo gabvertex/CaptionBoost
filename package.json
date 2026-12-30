@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "extension:pack": "cd public/extension && zip -r ../../captionboost-extension.zip . && cd ../.."
+    "extension:pack": "%SystemRoot%\\System32\\tar.exe -a -c -f captionboost-extension.zip -C extension manifest.json background.js bridge.js content-script.js auth-module.js popup.html popup.js settings.html settings.js icons/icon-16.png icons/icon-48.png icons/icon-128.png",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@fortawesome/free-brands-svg-icons": "^7.3.1",
@@ -16,11 +17,10 @@
     "@supabase/supabase-js": "^2.108.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
-    "bcryptjs": "^2.4.3",
     "framer-motion": "^12.38.0",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^1.11.0",
-    "next": "16.2.3",
+    "next": "^16.5.3",
     "openai": "^6.37.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -31,7 +31,6 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^25.9.2",
     "@types/react": "^19.2.17",
@@ -39,7 +38,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "cross-env": "^10.1.0",
     "eslint": "^9",
-    "eslint-config-next": "16.2.3",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
     "typescript": "^6.0.3"
   }

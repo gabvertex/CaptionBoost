@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { createServerSupabase } from '@/lib/supabase-server'
 import { ensureUserProfile } from '@/lib/auth'
+import { safeNextPath } from '@/lib/safe-next-path'
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url)
+  const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  const next = searchParams.get('next') || '/'
-  const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin
+  const next = safeNextPath((await cookies()).get('auth_next')?.value ?? null)
 
   if (code) {
     try {

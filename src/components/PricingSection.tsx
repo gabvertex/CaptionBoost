@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/components/AuthProvider'
 import { Check, Loader2, Zap, Star, Users, Sparkles } from 'lucide-react'
@@ -9,7 +9,6 @@ import {
   PLANS_ORDERED,
   getPlanById,
   calculateAnnualPrice,
-  PRICING_CONFIG,
 } from '@/lib/plans'
 
 export default function PricingSection({
@@ -25,22 +24,13 @@ export default function PricingSection({
   const [error, setError] = useState('')
   const [isAnnual, setIsAnnual] = useState(false)
 
-  useEffect(() => {
-    const saved = localStorage.getItem('captionboost-annual-plan')
-    if (saved) setIsAnnual(saved === 'true')
-  }, [])
-
-  const toggleBilling = () => {
-    const newVal = !isAnnual
-    setIsAnnual(newVal)
-    localStorage.setItem('captionboost-annual-plan', newVal.toString())
-  }
+  const toggleBilling = () => setIsAnnual(!isAnnual)
 
   async function handleSubscribe(planId: string) {
     setError('')
 
     if (planId === 'free') {
-      window.location.href = '/welcome'
+      router.push(status === 'authenticated' ? '/welcome' : '/signup')
       return
     }
 
@@ -51,56 +41,21 @@ export default function PricingSection({
 
     try {
       setLoadingPlanId(planId)
-      const plan = getPlanById(planId)
-      const priceInfo =
-        plan.price > '0'
-          ? calculateAnnualPrice(parseFloat(plan.price))
-          : {
-              monthly: 0,
-              annual: 0,
-              monthlyEquivalent: 0,
-              savings: 0,
-              savingsPercent: 20,
-            }
-      const displayPrice = isAnnual
-        ? priceInfo.annual
-        : parseFloat(plan.price)
-      const unitAmount = Math.round(displayPrice * 100)
-      const interval = isAnnual
-        ? 'year'
-        : plan.interval === 'mese'
-          ? 'month'
-          : plan.interval
-      const currency = PRICING_CONFIG?.stripe?.currency || 'EUR'
-
-      const price_data: Record<string, unknown> = {
-        currency,
-        product_data: {
-          name: plan.name,
-          description: plan.description,
-        },
-        unit_amount: unitAmount,
-      }
-
-      if (plan.price !== '0') {
-        price_data.recurring = { interval }
-      }
-
       const response = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId, isAnnual, price_data }),
+        body: JSON.stringify({ planId, isAnnual }),
       })
       const data = await response.json()
       if (!response.ok) {
-        throw new Error(data.error || 'Unable to create checkout session')
+        throw new Error(data.error)
       }
       if (!data.url) {
-        throw new Error('Stripe checkout URL not returned')
+        throw new Error('Pagamento non disponibile. Riprova.')
       }
-      window.location.href = data.url
+      window.location.assign(data.url)
     } catch (err) {
-      setError((err as Error).message || 'Stripe checkout failed')
+      setError((err as Error).message || 'Pagamento non disponibile. Riprova.')
       setLoadingPlanId(null)
     }
   }
@@ -142,7 +97,9 @@ export default function PricingSection({
                 onClick={toggleBilling}
                 className="relative w-14 h-8 bg-slate-200 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 hover:bg-slate-300"
                 style={{ backgroundColor: isAnnual ? '#4C94FF' : '' }}
-                aria-label="Passa a fatturazione annuale"
+                role="switch"
+                aria-checked={isAnnual}
+                aria-label="Fatturazione annuale"
               >
                 <span
                   className={`absolute top-1 left-1 w-6 h-6 bg-white rounded-full shadow-lg transform transition-transform duration-200 ${
@@ -235,7 +192,7 @@ export default function PricingSection({
                     </span>
                   </div>
                   <div className="text-xs font-medium text-slate-400 mt-1">
-                    per {plan.interval}
+                    {isAnnual && plan.price !== '0' ? "all'anno" : `al ${plan.interval}`}
                   </div>
                   {isAnnual && plan.price > '0' && (
                     <div className="mt-2 text-xs text-primary font-bold bg-primary-50 py-1 px-2.5 rounded-full inline-block">

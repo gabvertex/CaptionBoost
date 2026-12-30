@@ -3,7 +3,8 @@
 import {
   createContext,
   useContext,
-  useState,
+  useEffect,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react'
 
@@ -23,20 +24,33 @@ export const useLanguage = () => {
   return context
 }
 
+// Solo 'it' | 'en': qualunque altro valore ripiega su italiano
+const readLanguage = () =>
+  localStorage.getItem('language') === 'en' ? 'en' : 'it'
+
+const listeners = new Set<() => void>()
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  window.addEventListener('storage', listener)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener('storage', listener)
+  }
+}
+
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
-  const [language, setLanguage] = useState(() => {
-    if (typeof window !== 'undefined') {
-      // Solo 'it' | 'en', default italiano
-      return localStorage.getItem('language') === 'en' ? 'en' : 'it'
-    }
-    return 'it'
-  })
+  // Il server non conosce la scelta salvata: parte sempre da 'it' e il browser
+  // si allinea dopo l'idratazione, senza differenze nell'HTML.
+  const language = useSyncExternalStore(subscribe, readLanguage, () => 'it')
+
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
 
   const changeLanguage = (lang: string) => {
-    // Solo 'it' | 'en': qualunque altro valore ripiega su italiano
-    const normalized = lang === 'en' ? 'en' : 'it'
-    setLanguage(normalized)
-    localStorage.setItem('language', normalized)
+    localStorage.setItem('language', lang === 'en' ? 'en' : 'it')
+    listeners.forEach((listener) => listener())
   }
 
   const translations: Record<string, Record<string, string>> = {

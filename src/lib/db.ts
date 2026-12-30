@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs'
+import { randomInt } from 'crypto'
 import jwt from 'jsonwebtoken'
 import { getSupabase } from './supabase'
 import type {
@@ -7,192 +7,104 @@ import type {
   Subtitle,
   Feedback,
   SubtitleLine,
-  InboundEmail,
 } from './types'
 
-function sanitizeUser(user: User): UserWithoutPassword {
-  const { password, verificationTokens, ...rest } = user
-  return rest
+/** Toglie dal profilo i campi che non devono mai uscire dal server. */
+export function sanitizeUser(user: User): UserWithoutPassword {
+  const rest: Partial<User> = { ...user }
+  delete rest.password
+  delete rest.verificationTokens
+  return rest as UserWithoutPassword
 }
 
-export async function findUserByEmail(email: string): Promise<User | null> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
+async function findUser(column: 'id' | 'email', value: string): Promise<User | null> {
+  const { data, error } = await getSupabase()
     .from('users')
     .select('*')
-    .ilike('email', email)
-    .single()
+    .eq(column, value)
+    .maybeSingle()
 
-  if (error || !data) return null
-  return data as User
+  // Un errore del database non deve sembrare "utente inesistente"
+  if (error) throw new Error(error.message)
+  return data as User | null
+}
+
+/** Supabase Auth salva le email in minuscolo. */
+export async function findUserByEmail(email: string): Promise<User | null> {
+  return findUser('email', email.trim().toLowerCase())
 }
 
 export async function findUserById(id: string): Promise<User | null> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('users')
-    .select('*')
-    .eq('id', id)
-    .single()
-
-  if (error || !data) return null
-  return data as User
-}
-
-export async function createUser({
-  email,
-  password,
-  name,
-  image,
-}: {
-  email: string
-  password: string | null
-  name?: string | null
-  image?: string | null
-}): Promise<UserWithoutPassword> {
-  const existing = await findUserByEmail(email)
-  if (existing) {
-    throw new Error('User already exists with this email')
-  }
-
-  const hashedPassword = password ? await bcrypt.hash(password, 12) : null
-
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('users')
-    .insert({
-      email,
-      name: name || null,
-      image: image || null,
-      password: hashedPassword,
-    })
-    .select()
-    .single()
-
-  if (error) throw new Error(error.message)
-  return sanitizeUser(data as User)
-}
-
-export async function verifyUserCredentials(
-  email: string,
-  password: string
-): Promise<UserWithoutPassword | null> {
-  const user = await findUserByEmail(email)
-  if (!user || !user.password) return null
-
-  const isValid = await bcrypt.compare(password, user.password)
-  if (!isValid) return null
-
-  return sanitizeUser(user)
+  return findUser('id', id)
 }
 
 export async function updateUser(
   id: string,
-  updates: Partial<Omit<User, 'id' | 'password' | 'verificationTokens'>>
-): Promise<UserWithoutPassword | null> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
+  updates: Partial<Omit<User, 'id' | 'password'>>
+): Promise<User> {
+  const { data, error } = await getSupabase()
     .from('users')
     .update(updates)
     .eq('id', id)
     .select()
     .single()
 
-  if (error || !data) return null
-  return sanitizeUser(data as User)
-}
-
-export async function updateUserPassword(
-  id: string,
-  newPassword: string
-): Promise<UserWithoutPassword | null> {
-  const hashedPassword = await bcrypt.hash(newPassword, 12)
-
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('users')
-    .update({ password: hashedPassword })
-    .eq('id', id)
-    .select()
-    .single()
-
-  if (error || !data) return null
-  return sanitizeUser(data as User)
-}
-
-export async function updateUserLastLogin(
-  id: string
-): Promise<UserWithoutPassword | null> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('users')
-    .update({ lastLoginAt: new Date().toISOString() })
-    .eq('id', id)
-    .select()
-    .single()
-
-  if (error || !data) return null
-  return sanitizeUser(data as User)
-}
-
-export async function createVerificationToken(
-  userId: string,
-  type: string
-): Promise<{ code: string }> {
-  const code = Math.floor(100000 + Math.random() * 900000).toString()
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString()
-
-  const user = await findUserById(userId)
-  if (!user) throw new Error('User not found')
-
-  const tokens = (user.verificationTokens || []).filter(
-    (t) => t.type !== type
-  )
-  tokens.push({ type, code, expiresAt })
-
-  const supabase = getSupabase()
-  const { error } = await supabase
-    .from('users')
-    .update({ verificationTokens: tokens })
-    .eq('id', userId)
-
   if (error) throw new Error(error.message)
-  return { code }
+  return data as User
 }
 
+const CODE_TTL_MS = 10 * 60 * 1000
+const CODE_RESEND_MS = 60 * 1000
+const CODE_MAX_ATTEMPTS = 5
+
+/** Crea un codice a 6 cifre. Ritorna null se ne è appena stato inviato uno. */
+export async function createVerificationToken(
+  user: User,
+  type: string
+): Promise<string | null> {
+  const tokens = user.verificationTokens || []
+  const previous = tokens.find((t) => t.type === type)
+  if (
+    previous &&
+    new Date(previous.expiresAt).getTime() - CODE_TTL_MS + CODE_RESEND_MS > Date.now()
+  ) {
+    return null
+  }
+
+  const code = String(randomInt(100000, 1000000))
+  await updateUser(user.id, {
+    verificationTokens: [
+      ...tokens.filter((t) => t.type !== type),
+      { type, code, expiresAt: new Date(Date.now() + CODE_TTL_MS).toISOString() },
+    ],
+  })
+  return code
+}
+
+/**
+ * Verifica un codice e lo consuma. Dopo 5 tentativi sbagliati il codice decade.
+ * shortcut: il contatore non è atomico, tentativi simultanei possono contare per
+ * uno; il limite di richieste in proxy.ts resta la seconda barriera.
+ */
 export async function verifyVerificationToken(
-  userId: string,
+  user: User,
   code: string,
   type: string
 ): Promise<boolean> {
-  const user = await findUserById(userId)
-  if (!user || !user.verificationTokens) return false
+  const tokens = user.verificationTokens || []
+  const token = tokens.find((t) => t.type === type)
+  if (!token) return false
 
-  const tokenIndex = user.verificationTokens.findIndex(
-    (t) => t.type === type && t.code === code
-  )
+  const others = tokens.filter((t) => t !== token)
+  const attempts = (token.attempts || 0) + 1
+  const expired = new Date(token.expiresAt) < new Date()
+  const matches = !expired && token.code === String(code).trim()
+  const burn = matches || expired || attempts >= CODE_MAX_ATTEMPTS
 
-  if (tokenIndex === -1) return false
-
-  const token = user.verificationTokens[tokenIndex]
-  const supabase = getSupabase()
-
-  if (new Date(token.expiresAt) < new Date()) {
-    const tokens = user.verificationTokens.filter((_, i) => i !== tokenIndex)
-    await supabase
-      .from('users')
-      .update({ verificationTokens: tokens })
-      .eq('id', userId)
-    return false
-  }
-
-  const tokens = user.verificationTokens.filter((_, i) => i !== tokenIndex)
-  await supabase
-    .from('users')
-    .update({ verificationTokens: tokens })
-    .eq('id', userId)
-
-  return true
+  await updateUser(user.id, {
+    verificationTokens: burn ? others : [...others, { ...token, attempts }],
+  })
+  return matches
 }
 
 export async function generateToken(
@@ -258,23 +170,26 @@ export async function saveSubtitle(
   }
 ): Promise<Subtitle> {
   const supabase = getSupabase()
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from('subtitles')
-    .select('*')
+    .select('id')
     .eq('userId', userId)
     .eq('videoId', videoId)
     .eq('language', language || 'it')
-    .single()
+    .limit(1)
+    .maybeSingle()
+
+  if (lookupError) throw new Error(lookupError.message)
 
   if (existing) {
     const { data, error } = await supabase
       .from('subtitles')
       .update({
         lines: lines || [],
-        language: language || 'it',
+        ...(videoTitle ? { videoTitle } : {}),
         updatedAt: new Date().toISOString(),
       })
-      .eq('id', (existing as Subtitle).id)
+      .eq('id', existing.id)
       .select()
       .single()
 
@@ -308,22 +223,8 @@ export async function getUserSubtitles(userId: string): Promise<Subtitle[]> {
     .eq('userId', userId)
     .order('updatedAt', { ascending: false })
 
-  if (error || !data) return []
+  if (error) throw new Error(error.message)
   return data as Subtitle[]
-}
-
-export async function getSubtitleById(
-  subtitleId: string
-): Promise<Subtitle | null> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('subtitles')
-    .select('*')
-    .eq('id', subtitleId)
-    .single()
-
-  if (error || !data) return null
-  return data as Subtitle
 }
 
 export async function deleteSubtitle(
@@ -331,13 +232,15 @@ export async function deleteSubtitle(
   userId: string
 ): Promise<boolean> {
   const supabase = getSupabase()
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('subtitles')
     .delete()
     .eq('id', subtitleId)
     .eq('userId', userId)
+    .select('id')
 
-  return !error
+  if (error) throw new Error(error.message)
+  return data.length > 0
 }
 
 export async function saveInboundEmail(data: {
@@ -347,7 +250,7 @@ export async function saveInboundEmail(data: {
   textBody: string
   htmlBody: string
   messageId: string
-}): Promise<InboundEmail | null> {
+}): Promise<{ id: string }> {
   const supabase = getSupabase()
   const { data: row, error } = await supabase
     .from('inbound_emails')
@@ -359,13 +262,9 @@ export async function saveInboundEmail(data: {
       html_body: data.htmlBody,
       message_id: data.messageId,
     })
-    .select()
+    .select('id')
     .single()
 
-  if (error) {
-    console.error('saveInboundEmail error:', error.message)
-    return null
-  }
-
-  return row as InboundEmail
+  if (error) throw new Error(error.message)
+  return row
 }

@@ -1,5 +1,19 @@
 import { NextResponse } from 'next/server'
 import { YoutubeTranscript } from 'youtube-transcript'
+import { spokenTrackFirst } from '@/lib/spoken-track'
+
+// La libreria usa sempre la prima traccia dell'elenco, che può essere una
+// traduzione qualsiasi: riordiniamo l'elenco prima che lo legga.
+const fetchSpokenFirst: typeof fetch = async (input, init) => {
+  const resp = await fetch(input, init)
+  if (!resp.ok || !String(input).includes('/youtubei/v1/player')) return resp
+  const data = await resp.json()
+  const list = data?.captions?.playerCaptionsTracklistRenderer
+  if (Array.isArray(list?.captionTracks)) {
+    list.captionTracks = spokenTrackFirst(list.captionTracks)
+  }
+  return Response.json(data)
+}
 
 // Fallback server-side per la trascrizione (spec §3 step 2): quando il client
 // non trova captions su YouTube, il background chiede qui la trascrizione
@@ -16,7 +30,9 @@ export async function GET(request: Request) {
       )
     }
 
-    const items = await YoutubeTranscript.fetchTranscript(videoId)
+    const items = await YoutubeTranscript.fetchTranscript(videoId, {
+      fetch: fetchSpokenFirst,
+    })
 
     const captions = items
       .map((item) => {
@@ -40,14 +56,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: true, captions })
   } catch (error) {
     console.error('Transcript API Route Error:', error)
-    const message = (error as Error).message || 'Impossibile recuperare la trascrizione.'
+    const message = (error as Error).message || ''
     // Errori noti della libreria → rispondi 404 con messaggio leggibile
     const notAvailable = /unavailable|disabled|not available|no transcript|not found/i.test(message)
     return NextResponse.json(
       {
         error: notAvailable
           ? 'Trascrizione non disponibile per questo video.'
-          : message,
+          : 'Impossibile recuperare la trascrizione. Riprova.',
       },
       { status: notAvailable ? 404 : 500 }
     )

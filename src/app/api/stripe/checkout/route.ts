@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
-import { getPlanById, PRICING_CONFIG } from '@/lib/plans'
+import { getPlanById, calculateAnnualPrice, PRICING_CONFIG } from '@/lib/plans'
 import { getAuthenticatedUser } from '@/lib/get-user'
 
 export async function POST(request: Request) {
   const { user } = await getAuthenticatedUser(request)
   if (!user?.email) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  // Una seconda checkout creerebbe un secondo abbonamento, pagato in parallelo.
+  if (user.subscriptionId) {
+    return NextResponse.json(
+      { error: 'Hai già un abbonamento attivo. Per cambiare piano scrivi a support@captionboost.it.' },
+      { status: 409 }
+    )
   }
 
   const secretKey = process.env.STRIPE_SECRET_KEY
@@ -18,64 +26,47 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { planId, price_data, isAnnual } = await request.json() as {
-      planId: string
-      price_data?: { unit_amount?: number; currency?: string; product_data?: Record<string, unknown>; recurring?: Record<string, unknown> }
+    const { planId, isAnnual } = await request.json() as {
+      planId?: string
       isAnnual?: boolean
     }
-    const plan = getPlanById(planId)
-    if (!plan) {
-      return NextResponse.json({ error: 'Invalid plan' }, { status: 400 })
+    const plan = getPlanById(String(planId))
+    if (plan.id === 'free') {
+      return NextResponse.json({ error: 'Piano non valido' }, { status: 400 })
     }
 
-    let lineItem: Record<string, unknown> | null = null
-    if (price_data && price_data.unit_amount !== undefined) {
-      lineItem = { price_data, quantity: 1 }
-    } else {
-      const annual = Boolean(isAnnual)
-      let candidate: string | null = null
-
-      if (annual && plan.stripePriceAnnualId)
-        candidate = plan.stripePriceAnnualId
-      if (!candidate && plan.stripePriceId) candidate = plan.stripePriceId
-
-      if (candidate && String(candidate).startsWith('price_')) {
-        lineItem = { price: candidate, quantity: 1 }
-      } else {
-        const envKey = `STRIPE_PRICE_${String(plan.id).toUpperCase()}${annual ? '_ANNUAL' : ''}`
-        const envVal = process.env[envKey]
-        if (!envVal) {
-          return NextResponse.json(
-            {
-              error: `Missing Stripe price configuration for plan ${plan.id} (tried ${envKey})`,
-            },
-            { status: 500 }
-          )
-        }
-        lineItem = { price: envVal, quantity: 1 }
-      }
-    }
-
-    const origin =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      request.headers.get('origin') ||
-      'http://localhost:3000'
+    // Il prezzo si calcola qui: quello inviato dal browser si può manomettere.
+    const monthly = parseFloat(plan.price)
+    const amount = isAnnual ? calculateAnnualPrice(monthly).annual : monthly
+    const metadata = { app: 'captionboost', planId: plan.id, userId: user.id }
+    const { origin } = new URL(request.url)
 
     const stripe = new Stripe(secretKey)
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer_email: user.email,
-      line_items: [lineItem],
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: PRICING_CONFIG.stripe.currency.toLowerCase(),
+            unit_amount: Math.round(amount * 100),
+            recurring: { interval: isAnnual ? 'year' : 'month' },
+            product_data: {
+              name: `CaptionBoost ${plan.name}`,
+              description: plan.description,
+            },
+          },
+        },
+      ],
       // Dopo il pagamento si torna alla landing page (con conferma in evidenza),
       // non più alla pagina dei piani: chi ha appena pagato non ha bisogno di
       // rivedere il pricing.
       success_url: `${origin}/?checkout=success`,
       cancel_url: `${origin}/pricing?checkout=cancel`,
-      metadata: {
-        app: 'captionboost',
-        planId,
-        userId: user.id || '',
-      },
+      metadata,
+      // Serve al webhook: rinnovi e disdette arrivano solo con l'abbonamento.
+      subscription_data: { metadata },
       allow_promotion_codes: true,
     })
 
@@ -83,7 +74,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Stripe checkout creation error:', error)
     return NextResponse.json(
-      { error: 'Unable to create Stripe checkout session' },
+      { error: 'Non è stato possibile avviare il pagamento. Riprova.' },
       { status: 500 }
     )
   }

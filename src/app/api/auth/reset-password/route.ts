@@ -1,50 +1,47 @@
 import { NextResponse } from 'next/server';
-import { findUserByEmail, verifyVerificationToken, updateUserPassword } from '@/lib/db';
+import { findUserByEmail, verifyVerificationToken } from '@/lib/db';
+import { getSupabase } from '@/lib/supabase';
 
 export async function POST(request: Request) {
   try {
-    const { email, code, password } = await request.json() as { email: string; code: string; password: string };
+    const { email, code, password } = await request.json() as Record<string, unknown>;
 
-    if (!email || !code || !password) {
+    if (
+      typeof email !== 'string' || !email ||
+      typeof code !== 'string' || !code ||
+      typeof password !== 'string'
+    ) {
       return NextResponse.json(
-        { error: 'Email, code, and new password are required' },
+        { error: 'Email, codice e nuova password sono obbligatori.' },
         { status: 400 }
       );
     }
 
     if (password.length < 8) {
       return NextResponse.json(
-        { error: 'Password must be at least 8 characters' },
+        { error: 'La password deve avere almeno 8 caratteri.' },
         { status: 400 }
       );
     }
 
     const user = await findUserByEmail(email);
-    if (!user) {
+    if (!user || !(await verifyVerificationToken(user, code, 'password-reset'))) {
       return NextResponse.json(
-        { error: 'Invalid or expired code' },
+        { error: 'Codice non valido o scaduto.' },
         { status: 400 }
       );
     }
 
-    const isValid = await verifyVerificationToken(user.id, code, 'password-reset');
-    if (!isValid) {
-      return NextResponse.json(
-        { error: 'Invalid or expired code' },
-        { status: 400 }
-      );
-    }
+    // Il login del sito usa Supabase Auth: la password va cambiata lì.
+    // Richiede SUPABASE_SERVICE_ROLE_KEY.
+    const { error } = await getSupabase().auth.admin.updateUserById(user.id, { password });
+    if (error) throw error;
 
-    await updateUserPassword(user.id, password);
-
-    return NextResponse.json(
-      { message: 'Password reset successfully. You can now sign in.' },
-      { status: 200 }
-    );
+    return NextResponse.json({ message: 'Password aggiornata. Ora puoi accedere.' });
   } catch (error) {
     console.error('Reset password error:', error);
     return NextResponse.json(
-      { error: 'Failed to reset password' },
+      { error: 'Non è stato possibile aggiornare la password. Riprova.' },
       { status: 500 }
     );
   }

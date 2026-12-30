@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getAuthenticatedUser } from '@/lib/get-user'
-import { callProductionAI } from '@/lib/ai-provider'
-import { languageName } from '@/lib/ai-translation'
-import type { User } from '@/lib/types'
+import { AiError, callAI } from '@/lib/ai-provider'
+import { languageName } from '@/lib/languages'
+import { isPaidUser } from '@/lib/usage-limit'
 
 interface CaptionSegment {
   start: number
@@ -10,16 +10,11 @@ interface CaptionSegment {
   text: string
 }
 
-// Q&A è una feature Premium: la verifica del piano avviene server-side
-// ad ogni richiesta, mai solo lato UI (spec §7).
-function isPremiumUser(user: User): boolean {
-  return user.subscriptionStatus === 'active' && user.subscriptionPlan !== 'free'
-}
-
 // ── RAG leggero (spec §8): chunking + retrieval per similarità testuale ──────
 
-// Sotto questa lunghezza il transcript va intero al modello (retrieval inutile)
-const FULL_TRANSCRIPT_CHAR_LIMIT = 4000
+// Sotto questa lunghezza (circa un'ora di parlato) il transcript va intero al modello.
+// shortcut: oltre, i passaggi si scelgono per parole in comune, che funziona solo se domanda e video sono nella stessa lingua; se servono video più lunghi usare gli embedding
+const FULL_TRANSCRIPT_CHAR_LIMIT = 100_000
 const CHUNK_SIZE = 12 // segmenti per chunk
 const TOP_K_CHUNKS = 4
 
@@ -27,14 +22,14 @@ function tokenize(text: string): Set<string> {
   return new Set(
     text
       .toLowerCase()
-      .split(/[^a-zà-ž0-9]+/)
+      .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean)
   )
 }
 
 function scoreChunk(questionTokens: Set<string>, chunkText: string): number {
   const tokens = tokenize(chunkText)
-  if (tokens.size === 0) return 0
+  if (tokens.size === 0 || questionTokens.size === 0) return 0
   let overlap = 0
   for (const t of questionTokens) {
     if (tokens.has(t)) overlap++
@@ -72,7 +67,9 @@ function buildContext(question: string, captions: CaptionSegment[]): {
   scored.sort((a, b) => b.score - a.score)
 
   // Se nessun chunk ha sovrapposizione, ripiega sui primi chunk (intro del video)
-  const relevant = scored.slice(0, TOP_K_CHUNKS)
+  const relevant = scored
+    .slice(0, TOP_K_CHUNKS)
+    .sort((a, b) => a.chunk.start - b.chunk.start)
   const context = relevant
     .map((r) => `[${formatTime(r.chunk.start)} → ${formatTime(r.chunk.end)}] ${r.chunk.text}`)
     .join('\n')
@@ -95,7 +92,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Non autenticato.' }, { status: 401 })
     }
 
-    if (!isPremiumUser(user)) {
+    // Q&A è una feature Premium: il piano si verifica qui a ogni richiesta (spec §7).
+    if (!isPaidUser(user)) {
       return NextResponse.json(
         {
           error:
@@ -111,12 +109,12 @@ export async function POST(request: Request) {
       targetLanguage?: string
     }
 
-    const question = (body.question || '').trim()
+    const question = String(body.question || '').trim().slice(0, 1000)
     const captions = (Array.isArray(body.captions) ? body.captions : [])
       .map((c) => ({
-        start: Number(c.start) || 0,
-        end: Number(c.end) || 0,
-        text: (c.text || '').replace(/\s+/g, ' ').trim(),
+        start: Number(c?.start) || 0,
+        end: Number(c?.end) || 0,
+        text: String(c?.text || '').replace(/\s+/g, ' ').trim(),
       }))
       .filter((c) => c.text)
     const targetLanguage = body.targetLanguage || 'it'
@@ -150,16 +148,20 @@ Rispondi in ${langName} in modo chiaro e conciso, basandoti SOLO sulle informazi
 
 RISPOSTA:`
 
-    const result = await callProductionAI({ prompt })
+    const answer = await callAI({ prompt, signal: request.signal })
+    if (!answer.trim()) {
+      throw new AiError("L'AI ha restituito una risposta vuota. Riprova.")
+    }
 
-    return NextResponse.json({ success: true, answer: result.text })
+    return NextResponse.json({ success: true, answer })
   } catch (error) {
+    if (error instanceof AiError) {
+      return NextResponse.json({ error: error.message }, { status: 502 })
+    }
     console.error('QA API Route Error:', error)
     return NextResponse.json(
       {
-        error:
-          (error as Error).message ||
-          "Errore durante l'elaborazione della domanda",
+        error: "Errore durante l'elaborazione della domanda",
       },
       { status: 500 }
     )

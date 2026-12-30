@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="it">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CaptionBoost Settings</title>
+  <title>Impostazioni - CaptionBoost</title>
   <style>
     body {
       margin: 0;
@@ -103,58 +103,51 @@
 </head>
 <body>
   <div class="container">
-    <h1>Settings</h1>
+    <h1>Impostazioni</h1>
 
     <div class="card">
-      <h2>🤖 Motore Traduzione AI & API Key</h2>
+      <h2>Motore di traduzione</h2>
       <div class="row">
-        <label for="aiEngine">Modalità AI</label>
+        <label for="aiEngine">Traduci con</label>
         <select id="aiEngine">
-          <option value="cloud">🌐 Server (predefinito: Google Gemini · API Key opzionale)</option>
-          <option value="custom_key">🔑 API Key Personalizzata (modello più adatto per provider)</option>
+          <option value="cloud">Server CaptionBoost (predefinito)</option>
+          <option value="custom_key">La mia API key</option>
         </select>
       </div>
 
-      <div class="row" id="providerRow">
-        <label for="aiProvider">Provider AI</label>
-        <select id="aiProvider">
-          <option value="gemini" selected>Google Gemini (Gemini 2.0 Flash)</option>
-          <option value="openai">OpenAI (GPT-4o Mini / GPT-4o)</option>
-          <option value="groq">Groq (Llama 3.3 70B Cloud)</option>
-          <option value="anthropic">Anthropic (Claude 3.5 Haiku)</option>
-          <option value="deepl">DeepL API</option>
-        </select>
-      </div>
+      <div id="customAiRows" hidden>
+        <div class="row">
+          <label for="aiProvider">Provider AI</label>
+          <select id="aiProvider">
+            <option value="gemini">Google Gemini</option>
+            <option value="openai">OpenAI</option>
+            <option value="groq">Groq</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="deepl">DeepL</option>
+          </select>
+        </div>
 
-      <div class="row" id="apiKeyRow">
-        <label for="apiKey">API Key (se si usa API Key personalizzata)</label>
-        <div style="display:flex;gap:8px;">
-          <input id="apiKey" type="password" placeholder="sk-proj-..." style="flex:1;font-family:monospace">
-          <button type="button" id="toggleApiKeyVisibility" class="save-btn" style="background:#64748b;padding:6px 12px;font-size:12px;">Mostra</button>
+        <div class="row">
+          <label for="apiKey">API key</label>
+          <div style="display:flex;gap:8px;">
+            <input id="apiKey" type="password" autocomplete="off" style="flex:1;font-family:monospace">
+            <button type="button" id="toggleApiKeyVisibility" class="save-btn" style="background:#64748b;padding:6px 12px;font-size:12px;">Mostra</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <label for="model">Modello (facoltativo)</label>
+          <input id="model" type="text" placeholder="Automatico">
         </div>
       </div>
-
-      <div class="row" id="modelRow">
-        <label for="model">Modello (opzionale)</label>
-        <input id="model" type="text" placeholder="gemini-2.0-flash">
-      </div>
-
     </div>
 
     <div class="card">
-      <h2>YouTube API Key</h2>
+      <h2>Sottotitoli</h2>
       <div class="row">
-        <label for="youtubeApiKey">YouTube Data API v3 Key</label>
-        <input id="youtubeApiKey" type="text" placeholder="AIzaSy..." style="font-family:monospace">
-        <span style="font-size:11px;color:#666;">Usata per elencare e scaricare i sottotitoli in modo affidabile. <a href="https://console.cloud.google.com/apis/credentials" target="_blank">Crea una key</a></span>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Output</h2>
-      <div class="row">
-        <label for="outputLanguage">Output Language</label>
-        <select id="outputLanguage">
+        <label for="translateTo">Traduci in</label>
+        <select id="translateTo">
+          <option value="">Nessuna traduzione</option>
           <option value="it">Italiano</option>
           <option value="en">English</option>
           <option value="es">Español</option>
@@ -181,91 +174,91 @@
       <div class="row">
         <label class="inline">
           <input type="checkbox" id="showCaptions" checked>
-          Show captions
+          Mostra sottotitoli nel player
         </label>
       </div>
 
       <div class="row">
         <label class="inline">
           <input type="checkbox" id="showOriginalCaptions" checked>
-          Show original captions
+          Mostra sottotitoli originali
         </label>
       </div>
 
       <div class="row">
         <label class="inline">
           <input type="checkbox" id="translationNotes">
-          Translation notes
+          Nota "Tradotto con AI"
         </label>
       </div>
     </div>
 
     <div class="card">
-      <h2>Caption Appearance</h2>
+      <h2>Aspetto</h2>
       <div class="row">
-        <label>Original captions</label>
+        <strong>Sottotitoli originali</strong>
       </div>
       <div class="row">
-        <label for="originalSize">Size</label>
+        <label for="originalSize">Dimensione</label>
         <input id="originalSize" type="number" step="0.1" min="0.6" max="3" value="1.0">
       </div>
       <div class="row">
-        <label for="originalWeight">Weight</label>
+        <label for="originalWeight">Spessore</label>
         <input id="originalWeight" type="number" step="100" min="100" max="900" value="400">
       </div>
       <div class="row">
-        <label for="originalColor">Color</label>
+        <label for="originalColor">Colore</label>
         <input id="originalColor" type="color" value="#ffffff">
       </div>
 
       <div class="row" style="margin-top: 10px;">
-        <label>Translated captions</label>
+        <strong>Sottotitoli tradotti</strong>
       </div>
       <div class="row">
-        <label for="translatedSize">Size</label>
+        <label for="translatedSize">Dimensione</label>
         <input id="translatedSize" type="number" step="0.1" min="0.6" max="3" value="1.0">
       </div>
       <div class="row">
-        <label for="translatedWeight">Weight</label>
+        <label for="translatedWeight">Spessore</label>
         <input id="translatedWeight" type="number" step="100" min="100" max="900" value="500">
       </div>
       <div class="row">
-        <label for="translatedColor">Color</label>
+        <label for="translatedColor">Colore</label>
         <input id="translatedColor" type="color" value="#ffffff">
       </div>
     </div>
 
     <div class="card">
-      <h2>Caption box</h2>
+      <h2>Riquadro</h2>
       <div class="row">
-        <label for="captionPosition">Position</label>
+        <label for="captionPosition">Posizione</label>
         <select id="captionPosition">
-          <option value="bottom">Bottom</option>
-          <option value="top">Top</option>
+          <option value="bottom">In basso</option>
+          <option value="top">In alto</option>
         </select>
       </div>
       <div class="row">
-        <label for="captionBackground">Background</label>
+        <label for="captionBackground">Sfondo</label>
         <input id="captionBackground" type="text" value="rgba(0,0,0,0.85)">
       </div>
       <div class="row">
-        <label for="captionRadius">Border radius</label>
+        <label for="captionRadius">Raggio angoli</label>
         <input id="captionRadius" type="text" value="10px">
       </div>
       <div class="row">
-        <label for="captionPadding">Padding</label>
+        <label for="captionPadding">Spaziatura interna</label>
         <input id="captionPadding" type="text" value="8px">
       </div>
       <div class="row">
-        <label for="captionHorizontalMargin">Horizontal margin</label>
+        <label for="captionHorizontalMargin">Margine orizzontale</label>
         <input id="captionHorizontalMargin" type="text" value="10%">
       </div>
     </div>
 
     <div class="card">
-      <h2>AI Caption Q&A</h2>
+      <h2>Domande sul video</h2>
       <p style="font-size:13px;color:#555;line-height:1.5;margin:0 0 8px;">
-        Fai domande sul contenuto del video mentre guardi. Attiva il pulsante Q&A sul player YouTube per iniziare.
+        Con un piano a pagamento trovi nel player di YouTube un pulsante per fare domande sul contenuto del video.
       </p>
     </div>
 
@@ -274,12 +267,12 @@
       <p style="font-size:13px;color:#555;line-height:1.5;margin:0 0 8px;">
         Hai un problema urgente? I nostri utenti Pro ricevono supporto prioritario via email con risposta entro 24 ore.
       </p>
-      <a href="https://captionboost.vercel.app/support" target="_blank" style="font-size:13px;color:#4C94FF;">Contatta il supporto &rarr;</a>
+      <a href="mailto:support@captionboost.it" style="font-size:13px;color:#4C94FF;">Contatta il supporto &rarr;</a>
     </div>
 
     <div class="inline">
-      <button class="save-btn" id="saveSettingsBtn">Save settings</button>
-      <span class="saved" id="savedMessage">Saved</span>
+      <button class="save-btn" id="saveSettingsBtn">Salva</button>
+      <span class="saved" id="savedMessage">Impostazioni salvate</span>
     </div>
   </div>
 

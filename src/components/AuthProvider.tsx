@@ -57,9 +57,12 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     // l'oggetto user: getUser() fa la chiamata di rete con il token ed è sempre
     // affidabile, anche al primo caricamento dopo il redirect del login.
     const loadUser = async () => {
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser()
+      // Se Supabase non risponde l'utente risulta non autenticato: meglio della
+      // pagina bloccata sul caricamento.
+      const authUser = await supabase.auth
+        .getUser()
+        .then(({ data }) => data.user)
+        .catch(() => null)
       if (!active) return
       if (authUser) {
         setUser(mapUser(authUser))
@@ -103,7 +106,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const supabase = createBrowserSupabase()
-    await supabase.auth.signOut()
+    await supabase.auth.signOut().catch(() => {})
     setUser(null)
     setStatus('unauthenticated')
   }, [])

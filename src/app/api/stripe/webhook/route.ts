@@ -1,12 +1,52 @@
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
-import { updateUser } from '@/lib/db'
+import { findUserById, updateUser } from '@/lib/db'
+import { PLANS } from '@/lib/plans'
 
 const stripe = process.env.STRIPE_SECRET_KEY
   ? new Stripe(process.env.STRIPE_SECRET_KEY)
   : null
 
 const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET
+
+// Stati in cui l'abbonamento è finito e l'utente torna al piano free.
+const ENDED: Stripe.Subscription.Status[] = ['canceled', 'unpaid', 'incomplete_expired']
+
+/**
+ * Allinea il piano dell'utente allo stato attuale dell'abbonamento. Lo rilegge
+ * da Stripe perché gli eventi possono arrivare in ritardo o fuori ordine.
+ */
+async function syncSubscription(
+  stripe: Stripe,
+  subscriptionId: string,
+  sessionMetadata: Stripe.Metadata | null = null
+) {
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId)
+  const { userId, planId } = { ...sessionMetadata, ...subscription.metadata }
+  const user = userId ? await findUserById(userId) : null
+  if (!user || !planId || !Object.hasOwn(PLANS, planId)) {
+    console.error('Stripe: nessun utente o piano per', subscriptionId)
+    return
+  }
+
+  if (ENDED.includes(subscription.status)) {
+    // La fine di un vecchio abbonamento non deve togliere quello nuovo.
+    if (user.subscriptionId && user.subscriptionId !== subscriptionId) return
+    await updateUser(user.id, {
+      subscriptionPlan: 'free',
+      subscriptionStatus: 'canceled',
+      subscriptionId: null,
+    })
+    return
+  }
+
+  await updateUser(user.id, {
+    subscriptionPlan: planId,
+    subscriptionStatus:
+      subscription.status === 'trialing' ? 'active' : subscription.status,
+    subscriptionId,
+  })
+}
 
 export async function POST(request: Request) {
   if (!stripe) {
@@ -43,58 +83,18 @@ export async function POST(request: Request) {
   try {
     switch (event.type) {
       case 'checkout.session.completed': {
-        const session = event.data.object as Stripe.Checkout.Session
-        const userId = session.metadata?.userId
-        const planId = session.metadata?.planId
-
-        if (userId) {
-          const planLimits: Record<string, { maxVideos: number }> = {
-            free: { maxVideos: 10 },
-            starter: { maxVideos: 500 },
-            pro: { maxVideos: 999999 },
-            team: { maxVideos: 999999 },
-          }
-
-          const limits = planLimits[planId || 'free'] || planLimits.free
-
-          await updateUser(userId, {
-            subscriptionPlan: planId,
-            planMaxVideos: limits.maxVideos,
-            subscriptionStatus: 'active',
-            subscriptionId: session.subscription as string,
-          })
-        }
+        const session = event.data.object
+        const id =
+          typeof session.subscription === 'string'
+            ? session.subscription
+            : session.subscription?.id
+        if (id) await syncSubscription(stripe, id, session.metadata)
         break
       }
 
-      case 'customer.subscription.updated': {
-        const subscription = event.data.object as Stripe.Subscription
-        const userId = subscription.metadata?.userId
-
-        if (userId && subscription.status !== 'active') {
-          await updateUser(userId, {
-            subscriptionStatus: subscription.status,
-          })
-        }
-        break
-      }
-
-      case 'customer.subscription.deleted': {
-        const subscription = event.data.object as Stripe.Subscription
-        const userId = subscription.metadata?.userId
-
-        if (userId) {
-          await updateUser(userId, {
-            subscriptionPlan: 'free',
-            planMaxVideos: 10,
-            subscriptionStatus: 'canceled',
-            subscriptionId: null,
-          })
-        }
-        break
-      }
-
-      default:
+      case 'customer.subscription.updated':
+      case 'customer.subscription.deleted':
+        await syncSubscription(stripe, event.data.object.id)
         break
     }
 

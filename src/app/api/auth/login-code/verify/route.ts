@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { findUserByEmail, verifyVerificationToken, updateUserLastLogin, generateToken } from '@/lib/db';
+import { findUserByEmail, verifyVerificationToken, updateUser, generateToken, sanitizeUser } from '@/lib/db';
 import { addCorsHeaders } from '@/lib/cors';
 
 export async function OPTIONS(request: Request) {
@@ -8,11 +8,11 @@ export async function OPTIONS(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { email, code } = await request.json() as { email: string; code: string };
+    const { email, code } = await request.json() as { email?: unknown; code?: unknown };
 
-    if (!email || !code) {
+    if (typeof email !== 'string' || typeof code !== 'string' || !email || !code) {
       return addCorsHeaders(
-        NextResponse.json({ error: 'Email and code are required' }, { status: 400 }),
+        NextResponse.json({ error: 'Email e codice sono obbligatori' }, { status: 400 }),
         request
       );
     }
@@ -20,33 +20,31 @@ export async function POST(request: Request) {
     const user = await findUserByEmail(email);
     if (!user) {
       return addCorsHeaders(
-        NextResponse.json({ error: 'Invalid email or code' }, { status: 401 }),
+        NextResponse.json({ error: 'Codice non valido o scaduto' }, { status: 401 }),
         request
       );
     }
 
-    const isValid = await verifyVerificationToken(user.id, code, 'login');
+    const isValid = await verifyVerificationToken(user, code, 'login');
     if (!isValid) {
       return addCorsHeaders(
-        NextResponse.json({ error: 'Invalid or expired code' }, { status: 401 }),
+        NextResponse.json({ error: 'Codice non valido o scaduto' }, { status: 401 }),
         request
       );
     }
 
-    await updateUserLastLogin(user.id);
+    const updated = await updateUser(user.id, { lastLoginAt: new Date().toISOString() });
 
     const token = await generateToken(user);
 
-    const { password: _, ...userWithoutPassword } = user as { password?: string };
-
     return addCorsHeaders(
-      NextResponse.json({ message: 'Login successful', user: userWithoutPassword, token }, { status: 200 }),
+      NextResponse.json({ message: 'Login successful', user: sanitizeUser(updated), token }, { status: 200 }),
       request
     );
   } catch (error) {
     console.error('Verify login code error:', error);
     return addCorsHeaders(
-      NextResponse.json({ error: 'Failed to verify login code' }, { status: 500 }),
+      NextResponse.json({ error: 'Servizio non disponibile. Riprova.' }, { status: 500 }),
       request
     );
   }

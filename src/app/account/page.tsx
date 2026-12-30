@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import Link from "next/link";
@@ -37,11 +37,6 @@ function formatDate(dateString: string) {
   });
 }
 
-function getYouTubeId(url: string) {
-  const match = url.match(/(?:v=|\/)([\w-]{11})/);
-  return match ? match[1] : null;
-}
-
 interface SubtitleLine {
   start?: number;
   end?: number;
@@ -68,8 +63,7 @@ interface PlanInfo {
 
 const PLAN_NAMES: Record<string, string> = {
   free: "Free",
-  starter: "Pro",
-  pro: "Pro",
+  pro: "Starter",
   team: "Pro",
 };
 
@@ -186,31 +180,31 @@ export default function AccountPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const loadSubtitles = useCallback(async () => {
-    try {
-      const res = await fetch("/api/account/subtitles");
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setSubtitles(data.subtitles);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadPlan = useCallback(async () => {
-    try {
-      const res = await fetch("/api/account");
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setPlan(data.plan || null);
-    } catch (err) {
-      console.error("Errore caricamento piano:", err);
-    }
-  }, []);
-
   useEffect(() => {
+    async function loadSubtitles() {
+      try {
+        const res = await fetch("/api/account/subtitles");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        setSubtitles(data.subtitles);
+      } catch (err) {
+        setError((err as Error).message || "Non è stato possibile caricare i sottotitoli.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function loadPlan() {
+      try {
+        const res = await fetch("/api/account");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        setPlan(data.plan || null);
+      } catch (err) {
+        console.error("Errore caricamento piano:", err);
+      }
+    }
+
     if (status === "unauthenticated") {
       router.push("/login");
       return;
@@ -219,14 +213,14 @@ export default function AccountPage() {
       loadPlan();
       loadSubtitles();
     }
-  }, [status, router, loadSubtitles, loadPlan]);
+  }, [status, router]);
 
   const handleDelete = async (id: string) => {
     if (!confirm("Eliminare questo sottotitolo?")) return;
     setDeletingId(id);
     try {
       const res = await fetch(`/api/account/subtitles?id=${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Delete failed");
+      if (!res.ok) throw new Error("Eliminazione non riuscita. Riprova.");
       setSubtitles((prev) => prev.filter((s) => s.id !== id));
     } catch (err) {
       setError((err as Error).message);
@@ -238,17 +232,20 @@ export default function AccountPage() {
   const handleExport = (sub: Subtitle) => {
     const srtContent = sub.lines
       .map((line, i) => {
-        const start = new Date(line.start || 0).toISOString().substr(11, 12).replace(".", ",");
-        const end = new Date(line.end || 0).toISOString().substr(11, 12).replace(".", ",");
+        // start/end sono in secondi, Date vuole i millisecondi
+        const time = (seconds = 0) =>
+          new Date(seconds * 1000).toISOString().slice(11, 23).replace(".", ",");
+        const start = time(line.start);
+        const end = time(line.end);
         return `${i + 1}\n${start} --> ${end}\n${line.text}\n`;
       })
       .join("\n");
 
-    const blob = new Blob([srtContent], { type: "text/plain" });
+    const blob = new Blob([srtContent], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${sub.videoTitle || "subtitles"}-${sub.language}.srt`;
+    a.download = `${(sub.videoTitle || "sottotitoli").replace(/[\\/:*?"<>|]/g, "_")}-${sub.language}.srt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -261,7 +258,7 @@ export default function AccountPage() {
       s.language?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  if (status === "loading" || (status === "authenticated" && loading)) {
+  if (status !== "authenticated" || loading) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
@@ -367,7 +364,7 @@ export default function AccountPage() {
             </p>
             {!searchQuery && (
               <a
-                href="https://chrome.google.com/webstore/detail/captionboost-ai-subtitles/ldjnghkdlkfjhghkldjfghlkdjfghlkdj"
+                href="https://chromewebstore.google.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary text-white font-bold transition-all shadow-lg shadow-primary/25"
@@ -459,6 +456,8 @@ export default function AccountPage() {
                           </button>
                           <button
                             onClick={() => setExpandedId(expandedId === sub.id ? null : sub.id)}
+                            aria-label="Mostra o nascondi le righe"
+                            aria-expanded={expandedId === sub.id}
                             className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-all"
                           >
                             {expandedId === sub.id ? (

@@ -1,58 +1,32 @@
 import { NextResponse } from 'next/server';
 import { findUserByEmail, createVerificationToken } from '@/lib/db';
 import { sendPasswordResetEmail } from '@/lib/email';
-import { addCorsHeaders } from '@/lib/cors';
-
-export async function OPTIONS(request: Request) {
-  return addCorsHeaders(new NextResponse(null, { status: 204 }), request)
-}
 
 export async function POST(request: Request) {
   try {
-    const { email } = await request.json() as { email: string };
+    const { email } = await request.json() as { email?: unknown };
 
-    if (!email) {
-      return addCorsHeaders(
-        NextResponse.json({ error: 'Email is required' }, { status: 400 }),
-        request
-      );
+    if (typeof email !== 'string' || !email.trim()) {
+      return NextResponse.json({ error: 'Inserisci la tua email.' }, { status: 400 });
     }
 
     const user = await findUserByEmail(email);
-
-    if (!user) {
-      return addCorsHeaders(
-        NextResponse.json({ message: 'Se l\'email esiste, riceverai un codice di reset.' }, { status: 200 }),
-        request
-      );
+    if (user) {
+      const code = await createVerificationToken(user, 'password-reset');
+      if (code && !(await sendPasswordResetEmail(user.email, code))) {
+        console.error('Forgot password: invio email non riuscito');
+      }
     }
 
-    const resetToken = await createVerificationToken(user.id, 'password-reset');
-    const emailSent = await sendPasswordResetEmail(email, resetToken.code);
-
-    if (emailSent) {
-      return addCorsHeaders(
-        NextResponse.json({ message: 'Codice di reset inviato alla tua email.' }, { status: 200 }),
-        request
-      );
-    }
-
-    if (process.env.NODE_ENV === 'development') {
-      return addCorsHeaders(
-        NextResponse.json({ message: 'Codice di reset (dev mode)', code: resetToken.code, dev: true }),
-        request
-      );
-    }
-
-    return addCorsHeaders(
-      NextResponse.json({ message: 'Se l\'email esiste, riceverai un codice di reset.' }, { status: 200 }),
-      request
-    );
+    // Risposta sempre uguale: non deve rivelare se l'email è registrata.
+    return NextResponse.json({
+      message: "Se l'email è registrata, riceverai un codice di reset.",
+    });
   } catch (error) {
     console.error('Forgot password error:', error);
-    return addCorsHeaders(
-      NextResponse.json({ error: 'Failed to request password reset' }, { status: 500 }),
-      request
+    return NextResponse.json(
+      { error: 'Servizio non disponibile. Riprova tra poco.' },
+      { status: 500 }
     );
   }
 }

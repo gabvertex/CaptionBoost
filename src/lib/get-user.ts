@@ -5,37 +5,24 @@ import type { User } from '@/lib/types'
 
 /**
  * Restituisce l'utente autenticato.
- * 1) Sessione Supabase Auth (cookie di sessione nel browser).
- * 2) Fallback: token Bearer JWT (estensione / client API).
+ * 1) Token Bearer JWT, se presente (estensione / client API).
+ * 2) Sessione Supabase Auth (cookie di sessione nel browser).
+ * Se il database non risponde lancia un errore: rispondere 401 farebbe credere
+ * all'estensione che l'accesso sia scaduto.
  */
 export async function getAuthenticatedUser(
   request?: Request
-): Promise<{ user: User | null; session: unknown | null }> {
-  try {
-    const supabase = await createServerSupabase()
-    const {
-      data: { user: authUser },
-    } = await supabase.auth.getUser()
-
-    if (authUser) {
-      const profile = await ensureUserProfile(authUser)
-      return { user: profile, session: { user: authUser } }
-    }
-  } catch (error) {
-    console.error('Supabase session check error:', error)
+): Promise<{ user: User | null }> {
+  const authHeader = request?.headers.get('Authorization')
+  if (authHeader?.startsWith('Bearer ')) {
+    const decoded = await verifyToken(authHeader.substring(7))
+    return { user: decoded?.id ? await findUserById(decoded.id) : null }
   }
 
-  if (request) {
-    const authHeader = request.headers.get('Authorization')
-    if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.substring(7)
-      const decoded = await verifyToken(token)
-      if (decoded?.id) {
-        const user = await findUserById(decoded.id)
-        return { user, session: null }
-      }
-    }
-  }
+  const supabase = await createServerSupabase()
+  const {
+    data: { user: authUser },
+  } = await supabase.auth.getUser()
 
-  return { user: null, session: null }
+  return { user: authUser ? await ensureUserProfile(authUser) : null }
 }

@@ -1,0 +1,148 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import vm from 'node:vm'
+
+const event = () => ({ listeners: [], addListener(fn) { this.listeners.push(fn) } })
+
+/** Carica uno script dell'estensione con un finto `chrome` in memoria. */
+function load(file, { local = {}, sync = {}, fetch } = {}) {
+  const area = (data) => ({
+    data,
+    async get(keys) {
+      if (Array.isArray(keys)) {
+        return Object.fromEntries(keys.filter((k) => k in data).map((k) => [k, data[k]]))
+      }
+      return { ...keys, ...data }
+    },
+    async set(values) { Object.assign(data, values) },
+    async remove(keys) { for (const k of keys) delete data[k] },
+  })
+  const chrome = {
+    runtime: {
+      onMessage: event(), onConnect: event(), onInstalled: event(),
+      getPlatformInfo() {},
+    },
+    storage: { local: area(local), sync: area(sync), onChanged: event() },
+    cookies: { getAll: async () => [] },
+  }
+  const context = vm.createContext({
+    chrome, fetch, console: { ...console, warn() {}, error() {} },
+    TextDecoder, AbortController, setInterval, clearInterval, atob,
+    window: { location: { pathname: '/', search: '' }, addEventListener() {} },
+    document: { body: {}, getElementById: () => null },
+    MutationObserver: class { observe() {} },
+  })
+  vm.runInContext(fs.readFileSync(new URL(`../extension/${file}`, import.meta.url), 'utf8'), context)
+  return { context, chrome, local, sync }
+}
+
+// Gli oggetti creati nel contesto vm hanno prototipi diversi
+const plain = (value) => JSON.parse(JSON.stringify(value))
+
+const sse = (...chunks) =>
+  new Response(new Blob(chunks).stream(), { headers: { 'Content-Type': 'text/event-stream' } })
+const token = (text) => `data: ${JSON.stringify({ token: text })}\n\n`
+const captions = [
+  { start: 0, end: 2, text: 'Hello' },
+  { start: 2, end: 4, text: 'World' },
+]
+const request = { captions, targetLanguage: 'it', videoId: 'dQw4w9WgXcQ', videoTitle: 'T' }
+
+test('traduce, salva nell\'account e poi usa la cache', async () => {
+  const calls = []
+  const { context, local } = load('background.js', {
+    local: { captionboost_auth_token: 'jwt' },
+    fetch: async (url, init) => {
+      calls.push({ url, body: init.body && JSON.parse(init.body) })
+      return url.endsWith('/stream')
+        ? sse(token('[1] Ci'), token('ao\n[2] Mon'), token('do'), 'data: [DONE]')
+        : Response.json({})
+    },
+  })
+  const lines = []
+  const result = await context.translateCaptions(request, (i, t) => lines.push([i, t]))
+  assert.equal(result.complete, true)
+  assert.deepEqual(lines, [[0, 'Ciao'], [1, 'Mondo']])
+  assert.equal(calls[0].url, 'https://captionboost.vercel.app/api/ai/stream')
+  assert.equal(calls[0].body.model, undefined)
+  assert.deepEqual(calls[1].body.lines[1], { start: 2, end: 4, text: 'Mondo' })
+
+  await context.translateCaptions(request, () => {})
+  assert.equal(calls.length, 2, 'la seconda volta non chiama il server')
+  assert.ok(local.translationCache['dQw4w9WgXcQ:it'])
+})
+
+test('una traduzione parziale non finisce in cache', async () => {
+  const { context, local } = load('background.js', {
+    local: { captionboost_auth_token: 'jwt' },
+    fetch: async () => sse(token('[1] Ciao\n[9] fuori\nnota'), 'data: {"error":"interrotta"}\n\n'),
+  })
+  const result = await context.translateCaptions(request, () => {})
+  assert.equal(result.complete, false)
+  assert.equal(local.translationCache, undefined)
+})
+
+test('gli errori del server arrivano con messaggio e stato', async () => {
+  const { context } = load('background.js', {
+    local: { captionboost_auth_token: 'jwt' },
+    fetch: async () => Response.json({ error: 'Limite raggiunto' }, { status: 429 }),
+  })
+  await assert.rejects(context.translateCaptions(request, () => {}), {
+    message: 'Limite raggiunto', status: 429,
+  })
+})
+
+test('un token scaduto viene rimosso, un server spento no', async () => {
+  const expired = load('background.js', {
+    local: { captionboost_auth_token: 'vecchio' },
+    fetch: async () => Response.json({}, { status: 401 }),
+  })
+  assert.equal((await expired.context.checkAuth()).authenticated, false)
+  assert.equal(expired.local.captionboost_auth_token, undefined)
+
+  const offline = load('background.js', {
+    local: { captionboost_auth_token: 'jwt' },
+    fetch: async () => { throw new TypeError('Failed to fetch') },
+  })
+  assert.equal((await offline.context.checkAuth()).authenticated, true)
+  assert.equal(offline.local.captionboost_auth_token, 'jwt')
+})
+
+test('provider e modello si inviano solo con la propria API key', async () => {
+  const cloud = load('background.js', { sync: { aiProvider: 'openai', apiKey: 'k', model: 'm' } })
+  assert.deepEqual(plain(await cloud.context.getCustomAi()), {})
+  const own = load('background.js', { sync: { aiEngine: 'custom_key', aiProvider: 'openai', apiKey: 'k' } })
+  assert.deepEqual(plain(await own.context.getCustomAi()), { provider: 'openai', apiKey: 'k' })
+  const missing = load('background.js', { sync: { aiEngine: 'custom_key' } })
+  await assert.rejects(missing.context.getCustomAi(), { status: 400 })
+})
+
+test('i tempi dei sottotitoli non si sovrappongono e nessun testo va perso', () => {
+  const { context } = load('content-script.js')
+  const result = plain(context.optimizeSubtitleTiming([
+    { start: 3, end: 6, text: 'c' },
+    { start: 0, end: 5, text: ' a  a ' },
+    { start: 2.8, end: 2.9, text: 'b' },
+    { start: 6, end: 6.1, text: 'd' },
+    { start: 7, end: 9, text: '  ' },
+  ]))
+  assert.deepEqual(result, [
+    { start: 0, end: 2.8, text: 'a a' },
+    { start: 2.8, end: 6, text: 'b c' },
+    { start: 6, end: 7.2, text: 'd' },
+  ])
+  assert.equal(context.captionAt(result, 2.8).text, 'b c')
+  assert.equal(context.captionAt(result, 8), null)
+})
+
+test('sceglie la traccia nella lingua parlata, meglio se scritta a mano', () => {
+  const { context } = load('content-script.js')
+  const de = { languageCode: 'de' }
+  const enAuto = { languageCode: 'en', kind: 'asr' }
+  const enGb = { languageCode: 'en-GB' }
+  assert.equal(context.pickCaptionTrack([de, enAuto, enGb], ''), enGb)
+  assert.equal(context.pickCaptionTrack([de, enAuto], ''), enAuto)
+  assert.equal(context.pickCaptionTrack([de, enAuto], 'de'), de)
+  assert.equal(context.pickCaptionTrack([], ''), null)
+})

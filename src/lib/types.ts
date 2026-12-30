@@ -3,22 +3,22 @@ export interface User {
   email: string
   name: string | null
   image: string | null
-  password: string | null
+  password?: string | null
   createdAt: string
   lastLoginAt: string | null
   subscriptionPlan: string
-  planMaxVideos: number
   translatedVideosCount?: number
   translationsMonth?: string
   subscriptionStatus: string | null
   subscriptionId: string | null
-  verificationTokens: VerificationToken[]
+  verificationTokens: VerificationToken[] | null
 }
 
 export interface VerificationToken {
   type: string
   code: string
   expiresAt: string
+  attempts?: number
 }
 
 export interface UserWithoutPassword {
@@ -29,7 +29,6 @@ export interface UserWithoutPassword {
   createdAt: string
   lastLoginAt: string | null
   subscriptionPlan: string
-  planMaxVideos: number
   subscriptionStatus: string | null
   subscriptionId: string | null
 }
@@ -63,17 +62,6 @@ export interface Feedback {
   createdAt: string
 }
 
-export interface InboundEmail {
-  id: string
-  from: string
-  to: string
-  subject: string
-  textBody: string
-  htmlBody: string
-  messageId: string
-  createdAt: string
-}
-
 export interface Plan {
   id: string
   name: string
@@ -84,25 +72,6 @@ export interface Plan {
   suggested: boolean
   badge?: string
   features: string[]
-  stripePriceId?: string
-  stripePriceAnnualId?: string
-}
-
-export interface PlanLimits {
-  translationsPerMonth: number | string
-  maxCharactersPerTranslation: number | string
-  exportFormats: string[]
-  cloudStorageDays: number
-  concurrentVideos: number | string
-}
-
-export interface PlanConfig {
-  stripe: {
-    currency: string
-    currencySymbol: string
-    freePlanId: string
-  }
-  limits: Record<string, PlanLimits>
 }
 
 export interface AnnualPrice {

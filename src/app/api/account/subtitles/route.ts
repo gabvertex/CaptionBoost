@@ -23,30 +23,34 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json() as {
-      videoId?: string
-      videoTitle?: string
-      videoUrl?: string
-      language?: string
-      lines?: import('@/lib/types').SubtitleLine[]
-      thumbnail?: string
-    }
-    const { videoId, videoTitle, videoUrl, language, lines, thumbnail } = body
+    const body = await request.json() as Record<string, unknown>
+    const text = (value: unknown, max: number) =>
+      typeof value === 'string' ? value.slice(0, max) : undefined
+    const { videoId } = body
+    const lines = (Array.isArray(body.lines) ? body.lines : [])
+      .slice(0, 20000)
+      .map((l) => ({
+        start: Number(l?.start) || 0,
+        end: Number(l?.end) || 0,
+        text: String(l?.text || '').slice(0, 1000),
+      }))
+      .filter((l) => l.text)
 
-    if (!videoId || !lines) {
+    if (typeof videoId !== 'string' || !/^[\w-]{11}$/.test(videoId) || lines.length === 0) {
       return NextResponse.json(
-        { error: 'videoId and lines are required' },
+        { error: 'videoId e lines sono obbligatori' },
         { status: 400 }
       )
     }
 
+    // URL e miniatura si ricavano dall'ID: così il client non può salvare link arbitrari
     const result = await saveSubtitle(user.id, {
       videoId,
-      videoTitle,
-      videoUrl,
-      language: language || 'it',
+      videoTitle: text(body.videoTitle, 300),
+      videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      language: text(body.language, 10) || 'it',
       lines,
-      thumbnail,
+      thumbnail: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
     })
 
     return NextResponse.json({ subtitle: result }, { status: 201 })

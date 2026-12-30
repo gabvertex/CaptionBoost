@@ -48,7 +48,7 @@ export async function sendEmail(
       to: params.to,
       subject: params.subject,
       html: params.html,
-      ...(params.replyTo ? { reply_to: params.replyTo } : {}),
+      ...(params.replyTo ? { replyTo: params.replyTo } : {}),
     })
 
     if (error) {
@@ -61,4 +61,13 @@ export async function sendEmail(
     console.error('❌ Resend send error:', (error as Error).message)
     return { sent: false }
   }
+}
+
+/** Rende innocuo un testo scritto da altri prima di metterlo in un'email HTML. */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
 }

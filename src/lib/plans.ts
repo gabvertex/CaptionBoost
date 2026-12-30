@@ -4,17 +4,17 @@ export const PLANS: Record<string, Plan> = {
   free: {
     id: 'free',
     name: 'Free',
-    description: 'Start translating with basic features.',
+    description: 'Inizia a tradurre con le funzioni di base.',
     price: '0',
-    interval: 'month',
-    cta: 'Get started',
+    interval: 'mese',
+    cta: 'Inizia',
     suggested: false,
     features: [
-      '50 translations / month',
-      'Supported languages: IT, EN, ES, FR, DE',
-      'Basic subtitle presets',
-      'Limited SRT/VTT export',
-      'Community support',
+      '50 traduzioni al mese',
+      '20 lingue supportate',
+      'Stili di base per i sottotitoli',
+      'Esportazione SRT',
+      'Supporto della community',
     ],
   },
   pro: {
@@ -23,19 +23,17 @@ export const PLANS: Record<string, Plan> = {
     description:
       'Perfetto per creator e traduttori che pubblicano regolarmente.',
     price: '9.99',
-    interval: 'month',
-    stripePriceId: 'price_pro_monthly_usd',
-    stripePriceAnnualId: 'price_pro_annual_usd',
+    interval: 'mese',
     cta: 'Scegli Starter',
     suggested: false,
     features: [
-      'Unlimited translations',
-      'AI priority (2x faster processing)',
-      'All export formats (SRT, VTT, ASS, SBV)',
-      'Cloud storage 180 days',
-      'API access + webhooks',
-      'Multi-device sync',
-      'Priority support 24/7',
+      'Traduzioni illimitate',
+      'Priorità AI (elaborazione 2 volte più veloce)',
+      'Tutti i formati di esportazione (SRT, VTT, ASS, SBV)',
+      'Archivio cloud per 180 giorni',
+      'Accesso API e webhook',
+      'Sincronizzazione su più dispositivi',
+      'Supporto prioritario 24/7',
     ],
   },
   team: {
@@ -44,20 +42,18 @@ export const PLANS: Record<string, Plan> = {
     description:
       'Per agenzie e aziende con spazi di lavoro condivisi.',
     price: '24.99',
-    interval: 'month',
-    stripePriceId: 'price_team_monthly_usd',
-    stripePriceAnnualId: 'price_team_annual_usd',
+    interval: 'mese',
     cta: 'Scegli Pro',
     suggested: true,
     badge: 'Più popolare',
     features: [
-      'Everything included from Starter',
-      '5 users included (add more at $4/month)',
-      'Centralized workspace and permissions',
-      'Audit logs and advanced reporting',
-      'White-label branding',
+      'Tutto quello che offre Starter',
+      '5 utenti inclusi (altri a 4 € al mese)',
+      'Spazio di lavoro e permessi centralizzati',
+      'Registro attività e report avanzati',
+      'Personalizzazione con il tuo marchio',
       'SLA 99.9%',
-      'Dedicated support via chat + email',
+      'Supporto dedicato via chat ed email',
     ],
   },
 }
@@ -65,7 +61,7 @@ export const PLANS: Record<string, Plan> = {
 export const PLANS_ORDERED: Plan[] = [PLANS.pro, PLANS.team]
 
 export function getPlanById(planId: string): Plan {
-  return PLANS[planId] || PLANS.free
+  return Object.hasOwn(PLANS, planId) ? PLANS[planId] : PLANS.free
 }
 
 export function calculateAnnualPrice(
@@ -84,8 +80,8 @@ export function calculateAnnualPrice(
 
 export const PRICING_CONFIG = {
   stripe: {
-    currency: 'USD',
-    currencySymbol: '$',
+    currency: 'EUR',
+    currencySymbol: '€',
     freePlanId: 'free',
   },
   limits: {

@@ -40,7 +40,7 @@ interface Feedback {
 export default function SettingsPage() {
   const router = useRouter();
   const { status } = useAuth();
-  const { language, changeLanguage, t } = useLanguage();
+  const { language, changeLanguage } = useLanguage();
 
   const [profile, setProfile] = useState<Profile>({ name: "", email: "", hasPassword: false });
   const [profileLoading, setProfileLoading] = useState(true);
@@ -60,6 +60,23 @@ export default function SettingsPage() {
   const [feedbackSent, setFeedbackSent] = useState(false);
 
   useEffect(() => {
+    async function loadAccount() {
+      try {
+        const res = await fetch("/api/account", { method: "GET" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Non è stato possibile caricare il profilo.");
+        setProfile({
+          name: data.user.name || "",
+          email: data.user.email || "",
+          hasPassword: Boolean(data.user.hasPassword),
+        });
+      } catch (err) {
+        setError((err as Error).message || "Non è stato possibile caricare le impostazioni.");
+      } finally {
+        setProfileLoading(false);
+      }
+    }
+
     if (status === "unauthenticated") {
       router.push("/login");
       return;
@@ -68,25 +85,6 @@ export default function SettingsPage() {
       loadAccount();
     }
   }, [status, router]);
-
-  async function loadAccount() {
-    setProfileLoading(true);
-    setError("");
-    try {
-      const res = await fetch("/api/account", { method: "GET" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Unable to load account");
-      setProfile({
-        name: data.user.name || "",
-        email: data.user.email || "",
-        hasPassword: Boolean(data.user.hasPassword),
-      });
-    } catch (err) {
-      setError((err as Error).message || "Unable to load account settings");
-    } finally {
-      setProfileLoading(false);
-    }
-  }
 
   async function handleProfileSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -100,10 +98,10 @@ export default function SettingsPage() {
         body: JSON.stringify({ name: profile.name }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Unable to save profile");
+      if (!res.ok) throw new Error(data.error || "Non è stato possibile salvare il profilo.");
       setMessage("Profilo aggiornato con successo.");
     } catch (err) {
-      setError((err as Error).message || "Unable to save profile");
+      setError((err as Error).message || "Non è stato possibile salvare il profilo.");
     } finally {
       setProfileSaving(false);
     }
@@ -134,11 +132,11 @@ export default function SettingsPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Unable to change password");
+      if (!res.ok) throw new Error(data.error || "Non è stato possibile cambiare la password.");
       setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
       setMessage("Password cambiata con successo.");
     } catch (err) {
-      setError((err as Error).message || "Unable to change password");
+      setError((err as Error).message || "Non è stato possibile cambiare la password.");
     } finally {
       setPasswordSaving(false);
     }
@@ -155,18 +153,18 @@ export default function SettingsPage() {
         body: JSON.stringify(feedback),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Unable to send feedback");
+      if (!res.ok) throw new Error(data.error || "Non è stato possibile inviare il feedback.");
       setFeedbackSent(true);
       setFeedback({ type: "general", message: "", rating: 0 });
       setTimeout(() => setFeedbackSent(false), 4000);
     } catch (err) {
-      setError((err as Error).message || "Unable to send feedback");
+      setError((err as Error).message || "Non è stato possibile inviare il feedback.");
     } finally {
       setFeedbackSaving(false);
     }
   }
 
-  if (status === "loading" || profileLoading) {
+  if (status !== "authenticated" || profileLoading) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
@@ -408,14 +406,14 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label htmlFor="feedbackRating" className="block text-sm font-medium text-slate-700 mb-1.5">
-                  Valutazione
-                </label>
+                <p className="block text-sm font-medium text-slate-700 mb-1.5">Valutazione</p>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
                       type="button"
+                      aria-label={`${star} su 5`}
+                      aria-pressed={feedback.rating === star}
                       onClick={() => setFeedback((prev) => ({ ...prev, rating: star }))}
                       className={`p-1.5 rounded-lg transition-all ${
                         feedback.rating >= star

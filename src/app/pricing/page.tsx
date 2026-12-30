@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import PricingSection from "@/components/PricingSection";
+
+export const metadata: Metadata = {
+  title: "Piani e prezzi",
+  description: "Confronta i piani di CaptionBoost e scegli quello adatto al tuo volume di traduzione.",
+};
 
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
   const resolved = await searchParams;

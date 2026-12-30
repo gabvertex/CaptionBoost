@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -28,7 +28,6 @@ import LeadCapture from "@/components/LeadCapture";
 import HowItWorks from "@/components/HowItWorks";
 import DemoPreview from "@/components/DemoPreview";
 import FAQ from "@/components/FAQ";
-import { PLANS_ORDERED, getPlanById } from "@/lib/plans";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const StructuredData = () => {
@@ -36,7 +35,7 @@ const StructuredData = () => {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: "CaptionBoost",
-    operatingSystem: "Chrome, Firefox, Edge",
+    operatingSystem: "Chrome",
     applicationCategory: "BrowserExtension",
     offers: {
       "@type": "Offer",
@@ -51,17 +50,12 @@ const StructuredData = () => {
       "Customizable subtitle appearance",
       "Multi-language support",
     ],
-    screenshot: "https://captionboost.vercel.app/og-image.png",
+    screenshot: "https://captionboost.vercel.app/captionboost-og.png",
     softwareVersion: "1.0.0",
     author: {
       "@type": "Organization",
       name: "CaptionBoost",
       url: "https://captionboost.vercel.app",
-    },
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.8",
-      ratingCount: "1247",
     },
   };
 
@@ -72,6 +66,25 @@ const StructuredData = () => {
     />
   );
 };
+
+// Conferma del pagamento Stripe: si torna qui dalla checkout (success_url=/)
+function CheckoutSuccess() {
+  const router = useRouter();
+  const paid = useSearchParams().get("checkout") === "success";
+
+  useEffect(() => {
+    if (!paid) return;
+    const timer = setTimeout(() => router.replace("/", { scroll: false }), 7000);
+    return () => clearTimeout(timer);
+  }, [paid, router]);
+
+  if (!paid) return null;
+  return (
+    <div role="status" className="fixed top-24 left-1/2 -translate-x-1/2 z-[60] px-5 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold shadow-lg shadow-emerald-900/10">
+      ✓ Pagamento riuscito. Il tuo piano sarà attivo tra pochi istanti.
+    </div>
+  );
+}
 
 const fadeIn = {
   initial: { opacity: 0, y: 30 },
@@ -105,11 +118,10 @@ const features = [
 export default function Home() {
   const router = useRouter();
   const { user: session, signOut } = useAuth();
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const [isScrolled, setIsScrolled] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showCheckoutSuccess, setShowCheckoutSuccess] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handleScroll = () => {
@@ -128,19 +140,6 @@ export default function Home() {
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  // Conferma del pagamento Stripe: si torna qui dalla checkout (success_url=/)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("checkout") === "success") {
-      setShowCheckoutSuccess(true);
-      params.delete("checkout");
-      const qs = params.toString();
-      history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
-      const t = setTimeout(() => setShowCheckoutSuccess(false), 7000);
-      return () => clearTimeout(t);
-    }
   }, []);
 
   return (
@@ -249,6 +248,8 @@ export default function Home() {
 
                 <button
                   onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                  aria-label={mobileMenuOpen ? "Chiudi menu" : "Apri menu"}
+                  aria-expanded={mobileMenuOpen}
                   className="sm:hidden p-2 rounded-xl hover:bg-slate-100"
                 >
                   {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -277,6 +278,9 @@ export default function Home() {
                 <hr className="my-2 border-slate-100" />
                 {session ? (
                   <>
+                    <Link href="/settings" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-xl">
+                      {t("settings")}
+                    </Link>
                     <Link href="/account" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-xl">
                       I miei sottotitoli
                     </Link>
@@ -300,11 +304,9 @@ export default function Home() {
         </header>
 
         <main>
-          {showCheckoutSuccess && (
-            <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[60] px-5 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold shadow-lg shadow-emerald-900/10">
-              ✓ Abbonamento attivato con successo. Benvenuto in Pro!
-            </div>
-          )}
+          <Suspense>
+            <CheckoutSuccess />
+          </Suspense>
           <section className="relative min-h-[90vh] flex items-center overflow-hidden bg-white">
 
             <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-20">
@@ -380,8 +382,6 @@ export default function Home() {
 
           <DemoPreview />
 
-
-
           <HowItWorks />
 
           <LeadCapture />
@@ -440,9 +440,7 @@ export default function Home() {
             </div>
           </section>
 
-          <div id="pricing" className="bg-white">
-            <PricingSection />
-          </div>
+          <PricingSection />
 
           <FAQ />
 

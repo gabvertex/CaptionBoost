@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -8,7 +8,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import type { ReactNode } from "react";
 
 const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-mono",
+  variable: "--font-jetbrains",
   subsets: ["latin"],
   weight: ["300", "400", "500", "600", "700"],
   display: "swap",
@@ -67,6 +67,15 @@ export const metadata: Metadata = {
     images: ["/captionboost-og.png"],
   },
   metadataBase: new URL("https://captionboost.vercel.app"),
+  // Relativo: ogni pagina indica se stessa, non la home
+  alternates: { canonical: "./" },
+  applicationName: "CaptionBoost",
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#4C94FF",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -76,21 +85,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       data-scroll-behavior="smooth"
       className={`${jetbrainsMono.variable} h-full antialiased`}
     >
-      <head>
-        <meta
-          name="viewport"
-          content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes"
-        />
-        <meta name="theme-color" content="#4C94FF" />
-        <meta name="color-scheme" content="dark light" />
-        <meta name="application-name" content="CaptionBoost" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="format-detection" content="telephone=no" />
-        <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="robots" content="index, follow" />
-        <link rel="canonical" href="https://captionboost.vercel.app" />
-      </head>
       <body className="min-h-full flex flex-col font-mono">
         <LanguageProvider>
           <AuthProvider>{children}</AuthProvider>

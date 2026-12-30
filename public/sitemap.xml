@@ -1,21 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://subverse.it/</loc>
-    <lastmod>2026-05-01</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
+    <loc>https://captionboost.vercel.app/</loc>
   </url>
   <url>
-    <loc>https://subverse.it/pricing</loc>
-    <lastmod>2026-05-01</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://captionboost.vercel.app/pricing</loc>
   </url>
   <url>
-    <loc>https://subverse.it/settings</loc>
-    <lastmod>2026-05-01</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <loc>https://captionboost.vercel.app/privacy</loc>
+  </url>
+  <url>
+    <loc>https://captionboost.vercel.app/terms</loc>
   </url>
 </urlset>

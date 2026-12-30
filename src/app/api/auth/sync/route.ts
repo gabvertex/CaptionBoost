@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabase } from '@/lib/supabase';
 import { ensureUserProfile } from '@/lib/auth';
-import { generateToken } from '@/lib/db';
+import { generateToken, sanitizeUser } from '@/lib/db';
 import { addCorsHeaders } from '@/lib/cors';
 
 export async function OPTIONS(request: Request) {
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     const appToken = await generateToken(profile);
 
     return addCorsHeaders(
-      NextResponse.json({ message: 'Sync successful', token: appToken, user: profile }, { status: 200 }),
+      NextResponse.json({ message: 'Sync successful', token: appToken, user: sanitizeUser(profile) }, { status: 200 }),
       request
     );
   } catch (error) {

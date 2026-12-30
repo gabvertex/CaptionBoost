@@ -45,7 +45,7 @@ function ResetPasswordForm() {
       setMessage("Password reimpostata con successo! Reindirizzamento al login...");
       setTimeout(() => router.push("/login"), 2000);
     } catch (err) {
-      setError((err as Error).message);
+      setError((err as Error).message || "Si è verificato un errore. Riprova.");
     } finally {
       setLoading(false);
     }
@@ -69,7 +69,7 @@ function ResetPasswordForm() {
             <div className="w-12 h-12 rounded-xl bg-primary-50 flex items-center justify-center mx-auto mb-4">
               <KeyRound className="w-6 h-6 text-primary" />
             </div>
-            <h1 className="text-3xl font-bold text-slate-900">Reset Password</h1>
+            <h1 className="text-3xl font-bold text-slate-900">Reimposta password</h1>
             <p className="text-slate-500 mt-2">Inserisci il codice ricevuto via email</p>
           </div>
 
@@ -97,7 +97,7 @@ function ResetPasswordForm() {
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                   required
                   className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition text-slate-900 bg-white"
-                  placeholder="you@example.com"
+                  placeholder="nome@esempio.it"
                 />
               </div>
 

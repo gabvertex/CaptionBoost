@@ -79,8 +79,8 @@ export default function DemoPreview() {
   // ── Carica la YouTube IFrame API (una sola volta) ──
   useEffect(() => {
     if (window.YT?.Player) {
-      setYtReady(true)
-      return
+      const ready = setTimeout(() => setYtReady(true))
+      return () => clearTimeout(ready)
     }
     const prev = window.onYouTubeIframeAPIReady
     window.onYouTubeIframeAPIReady = () => {
@@ -139,13 +139,7 @@ export default function DemoPreview() {
       ytPlayerRef.current = null
       try { player.destroy() } catch { /* noop */ }
     }
-  }, [ytReady]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── Reset della posizione quando cambia lingua ──
-  useEffect(() => {
-    activeLangRef.current = activeLang
-    setPosition(0)
-  }, [activeLang])
+  }, [ytReady])
 
   // ── Sincronizzazione: legge il tempo reale del video (sottotitoli = voce) ──
   useEffect(() => {
@@ -163,6 +157,7 @@ export default function DemoPreview() {
 
   const switchLang = (lang: DemoLang) => {
     setActiveLang(lang)
+    activeLangRef.current = lang
     const p = ytPlayerRef.current
     if (p) {
       resumePosRef.current = p.getCurrentTime()

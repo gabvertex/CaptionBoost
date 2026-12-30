@@ -1,121 +1,77 @@
 import { NextResponse } from 'next/server'
-import { streamProductionAI } from '@/lib/ai-stream'
-import type { AiProvider } from '@/lib/ai-provider'
-import { getAuthenticatedUser } from '@/lib/get-user'
+import { AiError, readAiChoice, streamAI } from '@/lib/ai-provider'
 import {
-  checkTranslationLimit,
+  authorizeTranslation,
   incrementTranslationUsage,
 } from '@/lib/usage-limit'
 
 export const dynamic = 'force-dynamic'
+export const maxDuration = 300
 
 // Endpoint SSE: come /api/ai ma in streaming, token per token (spec §4).
 // Il client legge gli eventi `data: { "token": "..." }` fino a `data: [DONE]`.
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as {
-    prompt?: string
-    provider?: AiProvider
-    apiKey?: string
-    model?: string
-    temperature?: number
-    max_tokens?: number
-  }
+  const body = await request.json().catch(() => ({}))
 
-  const headerApiKey = request.headers.get('x-ai-api-key') || undefined
-  const headerProvider = (request.headers.get('x-ai-provider') as AiProvider) || undefined
-  const headerModel = request.headers.get('x-ai-model') || undefined
-
-  const prompt = body.prompt
-  if (!prompt) {
-    return NextResponse.json(
-      { error: 'Il parametro "prompt" è obbligatorio.' },
-      { status: 400 }
-    )
-  }
-
-  // Solo utenti autenticati: senza account non c'è un limite applicabile e
-  // il server non può addebitare l'uso della AI.
-  const { user } = await getAuthenticatedUser(request)
-  if (!user) {
-    return new Response(
-      `data: ${JSON.stringify({
-        error: "Devi effettuare l'accesso per usare la traduzione. Crea un account o accedi.",
-        status: 401,
-      })}\n\n`,
-      {
-        status: 401,
-        headers: {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-cache, no-transform',
-        },
-      }
-    )
-  }
-
-  // Limite free (50 traduzioni/mese) verificato server-side, come su /api/ai:
-  // i piani a pagamento hanno traduzioni illimitate.
-  const check = await checkTranslationLimit(user)
-  if (!check.allowed) {
-    return new Response(
-      `data: ${JSON.stringify({
-        error: `Hai raggiunto il limite gratuito di ${check.limit} traduzioni al mese. Passa a Premium per traduzioni illimitate.`,
-        status: 429,
-      })}\n\n`,
-      {
-        status: 429,
-        headers: {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-cache, no-transform',
-        },
-      }
-    )
-  }
+  let auth
   try {
-    await incrementTranslationUsage(user.id)
+    auth = await authorizeTranslation(request, body.prompt)
   } catch (error) {
-    console.error('⚠️ Impossibile aggiornare il contatore traduzioni:', error)
+    console.error('AI Stream auth error:', error)
+    return NextResponse.json(
+      { error: 'Servizio temporaneamente non disponibile. Riprova.' },
+      { status: 500 }
+    )
   }
-
-  const provider = body.provider || headerProvider
-  const apiKey = body.apiKey || headerApiKey
-  const model = body.model || headerModel
-  const temperature = body.temperature
-  const maxTokens = body.max_tokens
+  if ('error' in auth) {
+    return NextResponse.json(auth, { status: auth.status })
+  }
+  const { prompt, user } = auth
 
   const encoder = new TextEncoder()
+  const abort = new AbortController()
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
+      const send = (payload: string) =>
+        controller.enqueue(encoder.encode(`data: ${payload}\n\n`))
+      let counted = false
       try {
-        for await (const token of streamProductionAI({
+        for await (const token of streamAI({
           prompt,
-          provider,
-          apiKey,
-          model,
-          temperature,
-          maxTokens,
+          targetLanguage: body.targetLanguage,
+          signal: abort.signal,
+          ...readAiChoice(request, body),
         })) {
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify({ token })}\n\n`)
-          )
+          // Conta solo se l'AI risponde davvero, ma prima di inviare: chi
+          // interrompe a metà ha comunque usato una traduzione.
+          if (!counted) {
+            counted = true
+            await incrementTranslationUsage(user.id)
+          }
+          send(JSON.stringify({ token }))
         }
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-      } catch (error) {
-        console.error('AI Stream Route Error:', error)
-        controller.enqueue(
-          encoder.encode(
-            `data: ${JSON.stringify({ error: (error as Error).message || 'Errore durante lo streaming' })}\n\n`
-          )
+        send(
+          counted
+            ? '[DONE]'
+            : JSON.stringify({ error: "L'AI ha restituito una risposta vuota. Riprova." })
         )
-      } finally {
-        try {
-          controller.close()
-        } catch {
-          // stream già chiuso dal client
-        }
+        controller.close()
+      } catch (error) {
+        if (abort.signal.aborted) return
+        if (!(error instanceof AiError)) console.error('AI Stream Route Error:', error)
+        send(
+          JSON.stringify({
+            error:
+              error instanceof AiError
+                ? error.message
+                : 'Errore durante la traduzione. Riprova.',
+          })
+        )
+        controller.close()
       }
     },
     cancel() {
-      // client disconnesso: ferma la generazione
+      abort.abort()
     },
   })
 
@@ -123,7 +79,6 @@ export async function POST(request: Request) {
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     },
   })

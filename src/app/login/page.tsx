@@ -1,25 +1,27 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { createBrowserSupabase } from "@/lib/supabase-browser";
+import { authErrorMessage } from "@/lib/auth-errors";
+import { signInWithGoogle } from "@/lib/google-sign-in";
+import { safeNextPath } from "@/lib/safe-next-path";
 
-export default function LoginPage() {
+const callbackPath = () =>
+  safeNextPath(new URLSearchParams(window.location.search).get("callbackUrl"));
+
+function LoginForm() {
   const router = useRouter();
+  const oauthFailed = useSearchParams().get("error") === "oauth";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(
+    oauthFailed ? "Accesso con Google non riuscito. Riprova." : ""
+  );
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("error") === "oauth") {
-      setError("Accesso con Google non riuscito. Riprova.");
-    }
-  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -34,33 +36,21 @@ export default function LoginPage() {
       });
 
       if (error) {
-        setError("Invalid email or password");
+        setError(authErrorMessage(error));
       } else {
-        const callbackUrl =
-          new URLSearchParams(window.location.search).get("callbackUrl") || "/";
-        router.push(callbackUrl);
+        router.push(callbackPath());
         router.refresh();
       }
-    } catch (err) {
-      setError("An error occurred. Please try again.");
+    } catch {
+      setError("Si è verificato un errore. Riprova.");
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
-    try {
-      const supabase = createBrowserSupabase();
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
-      if (error) setError(error.message);
-    } catch (err) {
-      setError("An error occurred. Please try again.");
-    }
+    const message = await signInWithGoogle(callbackPath());
+    if (message) setError(message);
   };
 
   return (
@@ -78,12 +68,12 @@ export default function LoginPage() {
       <div className="flex-1 flex items-center justify-center px-4 pb-12">
         <div className="max-w-md w-full bg-white rounded-2xl border border-slate-100 shadow-sm p-8">
           <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-slate-900">Welcome back</h1>
-            <p className="text-slate-500 mt-2">Sign in to your CaptionBoost account</p>
+            <h1 className="text-3xl font-bold text-slate-900">Bentornato</h1>
+            <p className="text-slate-500 mt-2">Accedi al tuo account CaptionBoost</p>
           </div>
 
           {error && (
-            <div className="mb-6 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm">
+            <div role="alert" className="mb-6 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm">
               {error}
             </div>
           )}
@@ -95,12 +85,13 @@ export default function LoginPage() {
               </label>
               <input
                 id="email"
+                autoComplete="email"
                 type="email"
                 value={email}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                 required
                 className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition text-slate-900 placeholder-slate-400 bg-white"
-                placeholder="you@example.com"
+                placeholder="nome@esempio.it"
               />
             </div>
 
@@ -110,6 +101,7 @@ export default function LoginPage() {
               </label>
               <input
                 id="password"
+                autoComplete="current-password"
                 type="password"
                 value={password}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
@@ -124,7 +116,7 @@ export default function LoginPage() {
                 href="/forgot-password"
                 className="text-sm text-primary hover:text-primary font-medium transition-colors"
               >
-                Forgot password?
+                Password dimenticata?
               </Link>
             </div>
 
@@ -133,7 +125,7 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full py-3 bg-primary hover:bg-primary text-white rounded-xl font-bold transition-all shadow-lg shadow-primary/25 hover:shadow-primary/40 disabled:opacity-60 text-sm sm:text-base"
             >
-              {loading ? "Signing in..." : "Sign In"}
+              {loading ? "Accesso in corso..." : "Accedi"}
             </button>
           </form>
 
@@ -143,7 +135,7 @@ export default function LoginPage() {
                   <div className="w-full border-t border-slate-200" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white text-slate-400">Or continue with</span>
+                  <span className="px-2 bg-white text-slate-400">Oppure continua con</span>
                 </div>
               </div>
 
@@ -157,13 +149,21 @@ export default function LoginPage() {
             </div>
 
           <p className="mt-6 text-center text-sm text-slate-500">
-            Don&apos;t have an account?{" "}
+            Non hai un account?{" "}
             <Link href="/signup" className="font-medium text-primary hover:text-primary transition-colors">
-              Sign up
+              Registrati
             </Link>
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
   );
 }

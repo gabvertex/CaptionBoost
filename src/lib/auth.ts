@@ -15,8 +15,8 @@ function profileImage(user: SupabaseUser): string | null {
 
 /**
  * Garantisce che per ogni utente di Supabase Auth esista una riga nella tabella
- * `users` (profilo dell'app, con piani e abbonamenti). Se esiste già, aggiorna
- * nome e immagine quando cambiano.
+ * `users` (profilo dell'app, con piani e abbonamenti). Se esiste già, completa
+ * solo nome e immagine mancanti: il nome scelto nelle impostazioni va rispettato.
  */
 export async function ensureUserProfile(
   user: SupabaseUser
@@ -26,13 +26,11 @@ export async function ensureUserProfile(
   const image = profileImage(user)
 
   if (existing) {
-    if (
-      (name && existing.name !== name) ||
-      (image && existing.image !== image)
-    ) {
-      await updateUser(user.id, { name, image })
+    const missing = {
+      ...(name && !existing.name ? { name } : {}),
+      ...(image && !existing.image ? { image } : {}),
     }
-    return existing
+    return Object.keys(missing).length > 0 ? updateUser(user.id, missing) : existing
   }
 
   const supabase = getSupabase()
@@ -43,14 +41,15 @@ export async function ensureUserProfile(
       email: user.email || '',
       name: name || null,
       image: image || null,
-      password: null, // la password è gestita da Supabase Auth
     })
     .select()
     .single()
 
   if (error) {
-    console.error('ensureUserProfile insert error:', error)
-    return null
+    // Due richieste insieme al primo accesso: la riga l'ha appena creata l'altra.
+    const created = error.code === '23505' ? await findUserById(user.id) : null
+    if (!created) console.error('ensureUserProfile insert error:', error)
+    return created
   }
 
   return data as User
