@@ -12,6 +12,9 @@ export interface User {
   subscriptionStatus: string | null
   subscriptionId: string | null
   verificationTokens: VerificationToken[] | null
+  apiKeyHash?: string | null
+  webhookUrl?: string | null
+  webhookSecret?: string | null
 }
 
 export interface VerificationToken {

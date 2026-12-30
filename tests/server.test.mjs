@@ -1,10 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import nodemailer from 'nodemailer'
 import { sendEmail } from '../src/lib/resend.ts'
 import { spokenTrackFirst } from '../src/lib/spoken-track.ts'
 import { safeNextPath } from '../src/lib/safe-next-path.ts'
 import { calculateAnnualPrice, getPlanById } from '../src/lib/plans.ts'
+import { exportSubtitles } from '../src/lib/subtitle-export.ts'
+import { applyTranslation, buildTranslationPrompt, cleanLines } from '../src/lib/subtitle-lines.ts'
+import { isPublicIp, parseWebhookUrl, sendWebhook, signWebhook } from '../src/lib/webhook.ts'
 import { AiError, callAI, DEFAULT_MODELS, readSse, resolveModel } from '../src/lib/ai-provider.ts'
 
 test('dopo il login si torna solo su pagine del sito', () => {
@@ -87,4 +91,49 @@ test('Gmail: spedisce al solo destinatario e segnala gli errori', async (t) => {
   assert.equal(mail.from.address, 'sito@example.com')
   failure = new Error('Invalid login')
   assert.equal((await send()).sent, false)
+})
+
+test('esportazione nei cinque formati', () => {
+  const lines = [
+    { start: 1.2, end: 3.3600000000000003, text: 'A <b> & {c}' },
+    { start: 3661.5, end: 3662, text: 'due\n\nrighe' },
+  ]
+  assert.equal(
+    exportSubtitles('SRT', lines),
+    '1\n00:00:01,200 --> 00:00:03,360\nA <b> & {c}\n\n2\n01:01:01,500 --> 01:01:02,000\ndue\nrighe\n'
+  )
+  assert.match(exportSubtitles('VTT', lines), /^WEBVTT\n\n00:00:01\.200 --> 00:00:03\.360\nA &lt;b&gt; &amp; \{c\}\n\n/)
+  assert.match(exportSubtitles('ASS', lines), /\nDialogue: 0,0:00:01\.20,0:00:03\.36,Default,,0,0,0,,A <b> & \(c\)\nDialogue: 0,1:01:01\.50,1:01:02\.00,Default,,0,0,0,,due\\Nrighe\n$/)
+  assert.match(exportSubtitles('SBV', lines), /^0:00:01\.200,0:00:03\.360\nA/)
+  assert.equal(JSON.parse(exportSubtitles('JSON', lines))[1].text, 'due\nrighe')
+})
+
+test('API: le traduzioni si riabbinano ai tempi, le righe mancanti restano originali', () => {
+  const lines = cleanLines([{ start: 0, end: 1, text: 'Hello', x: 1 }, { text: '' }, null, { start: '1', end: 2, text: 'World\nagain' }])
+  assert.deepEqual(lines[1], { start: 1, end: 2, text: 'World\nagain' })
+  assert.match(buildTranslationPrompt(lines, 'Italiano'), /\[1\] Hello\n\[2\] World again$/)
+
+  const partial = applyTranslation(lines, 'Ecco:\n[1] Ciao\n[9] altro')
+  assert.deepEqual([partial.complete, partial.translated], [false, 1])
+  assert.deepEqual(partial.lines.map((l) => l.text), ['Ciao', 'World\nagain'])
+  assert.equal(applyTranslation(lines, '[1] Ciao\r\n[2] Mondo').complete, true)
+})
+
+test('webhook: solo indirizzi https pubblici', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  assert.equal(parseWebhookUrl(' https://esempio.it/a?b=1 '), 'https://esempio.it/a?b=1')
+  for (const url of [
+    'http://esempio.it', 'https://localhost', 'https://127.0.0.1', 'https://2130706433', 'https://[::1]',
+    'https://[::ffff:10.0.0.1]', 'https://esempio.it:8443', 'https://u:p@esempio.it', 'ftp://esempio.it', '', null, {},
+  ]) {
+    assert.equal(parseWebhookUrl(url), null, String(url))
+  }
+  for (const ip of ['10.1.2.3', '127.0.0.1', '169.254.169.254', '172.31.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '::1']) {
+    assert.equal(isPublicIp(ip), false, ip)
+  }
+  assert.equal(isPublicIp('8.8.8.8'), true)
+  // Un dominio che porta a un indirizzo interno viene fermato alla connessione
+  assert.equal(await sendWebhook({ url: 'https://localhost./x', secret: 's' }, 'ping', {}), false)
+  assert.match(console.error.mock.calls[0].arguments[1], /non pubblico/)
+  assert.equal(signWebhook('s', '1', '{}'), 'sha256=' + createHmac('sha256', 's').update('1.{}').digest('hex'))
 })

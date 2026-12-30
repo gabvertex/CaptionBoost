@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -17,7 +17,9 @@ const callbackPath = () =>
 function LoginForm() {
   const { t } = useLanguage();
   const router = useRouter();
-  const oauthFailed = useSearchParams().get("error") === "oauth";
+  const params = useSearchParams();
+  const oauthFailed = params.get("error") === "oauth";
+  const startGoogle = params.get("google") === "1";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(
@@ -54,6 +56,14 @@ function LoginForm() {
     const message = await signInWithGoogle(callbackPath());
     if (message) setError(message);
   };
+
+  // "Accedi con Google" nell'estensione apre questa pagina con ?google=1
+  useEffect(() => {
+    if (!startGoogle) return;
+    signInWithGoogle(callbackPath()).then((message) => {
+      if (message) setError(message);
+    });
+  }, [startGoogle]);
 
   return (
     <div className="min-h-screen bg-white flex flex-col">

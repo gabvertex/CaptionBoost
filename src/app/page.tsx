@@ -67,22 +67,29 @@ const StructuredData = () => {
   );
 };
 
-// Conferma del pagamento Stripe: si torna qui dalla checkout (success_url=/)
-function CheckoutSuccess() {
+// Si torna qui dalla checkout di Stripe (success_url) e dall'accesso con Google
+// avviato dall'estensione (background.js, loginOnSite)
+function ReturnNotice() {
   const { t } = useLanguage();
   const router = useRouter();
-  const paid = useSearchParams().get("checkout") === "success";
+  const params = useSearchParams();
+  const message =
+    params.get("checkout") === "success"
+      ? "checkoutSuccess"
+      : params.get("extension") === "connected"
+        ? "extensionSignedIn"
+        : null;
 
   useEffect(() => {
-    if (!paid) return;
+    if (!message) return;
     const timer = setTimeout(() => router.replace("/", { scroll: false }), 7000);
     return () => clearTimeout(timer);
-  }, [paid, router]);
+  }, [message, router]);
 
-  if (!paid) return null;
+  if (!message) return null;
   return (
     <div role="status" className="fixed top-24 left-1/2 -translate-x-1/2 z-[60] px-5 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold shadow-lg shadow-emerald-900/10">
-      ✓ {t("checkoutSuccess")}
+      ✓ {t(message)}
     </div>
   );
 }
@@ -307,7 +314,7 @@ export default function Home() {
 
         <main>
           <Suspense>
-            <CheckoutSuccess />
+            <ReturnNotice />
           </Suspense>
           <section className="relative min-h-[90vh] flex items-center overflow-hidden bg-white">
 

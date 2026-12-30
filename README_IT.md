@@ -69,7 +69,8 @@ Le email ricevute vengono salvate in `inbound_emails` e l'admin riceve una notif
 src/
 ├── app/                   # Pages + API routes
 │   ├── page.tsx           # Landing page (con demo sottotitoli statici)
-│   ├── api/               # API routes (auth, stripe, account, ai, qa, transcript, feedback)
+│   ├── api/               # API routes (auth, stripe, account, ai, qa, transcript, feedback) e API pubblica in v1/
+│   ├── developers/        # Chiave API, webhook e documentazione dell'API
 │   ├── auth/              # Route /auth/callback (scambio codice OAuth Supabase)
 │   ├── login/             # Login
 │   ├── signup/            # Registrazione

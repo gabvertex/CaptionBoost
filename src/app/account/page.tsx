@@ -26,6 +26,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { PRICING_CONFIG } from "@/lib/plans";
+import { EXPORT_FORMATS, exportSubtitles, type ExportFormat } from "@/lib/subtitle-export";
 
 function formatDate(dateString: string, locale: string) {
   const date = new Date(dateString);
@@ -68,9 +70,12 @@ const PLAN_NAMES: Record<string, string> = {
   team: "Pro",
 };
 
+const isPaidPlan = (plan: PlanInfo | null) =>
+  plan?.subscriptionStatus === "active" && plan.plan !== "free";
+
 function TranslationQuotaCard({ plan }: { plan: PlanInfo }) {
   const { t } = useLanguage();
-  const isPaid = plan.subscriptionStatus === "active" && plan.plan !== "free";
+  const isPaid = isPaidPlan(plan);
   const planName = PLAN_NAMES[plan.plan] || plan.plan || "Free";
   const used = Number(plan.translationsUsed || 0);
   const limit = plan.translationsLimit;
@@ -231,23 +236,18 @@ export default function AccountPage() {
     }
   };
 
-  const handleExport = (sub: Subtitle) => {
-    const srtContent = sub.lines
-      .map((line, i) => {
-        // start/end sono in secondi, Date vuole i millisecondi
-        const time = (seconds = 0) =>
-          new Date(seconds * 1000).toISOString().slice(11, 23).replace(".", ",");
-        const start = time(line.start);
-        const end = time(line.end);
-        return `${i + 1}\n${start} --> ${end}\n${line.text}\n`;
-      })
-      .join("\n");
+  const exportFormats = PRICING_CONFIG.limits[isPaidPlan(plan) ? "pro" : "free"].exportFormats;
 
-    const blob = new Blob([srtContent], { type: "text/plain;charset=utf-8" });
+  const handleExport = (sub: Subtitle, format: ExportFormat) => {
+    if (!exportFormats.includes(format)) {
+      router.push("/pricing");
+      return;
+    }
+    const blob = new Blob([exportSubtitles(format, sub.lines)], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(sub.videoTitle || "sottotitoli").replace(/[\\/:*?"<>|]/g, "_")}-${sub.language}.srt`;
+    a.download = `${(sub.videoTitle || "sottotitoli").replace(/[\\/:*?"<>|]/g, "_")}-${sub.language}.${format.toLowerCase()}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -422,13 +422,19 @@ export default function AccountPage() {
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            onClick={() => handleExport(sub)}
-                            className="p-2 rounded-lg text-slate-400 hover:text-primary hover:bg-primary-50 transition-all"
-                            title={t("exportSrt")}
+                          <select
+                            value=""
+                            onChange={(e) => handleExport(sub, e.target.value as ExportFormat)}
+                            aria-label={`${t("exportAs")}: ${sub.videoTitle}`}
+                            className="px-2 py-1.5 rounded-lg text-xs font-medium text-slate-500 bg-transparent hover:text-primary hover:bg-primary-50 transition-all cursor-pointer"
                           >
-                            <Download className="w-4 h-4" />
-                          </button>
+                            <option value="" disabled>{t("exportAs")}</option>
+                            {EXPORT_FORMATS.map((format) => (
+                              <option key={format} value={format}>
+                                {exportFormats.includes(format) ? format : `${format} (${PLAN_NAMES.pro})`}
+                              </option>
+                            ))}
+                          </select>
                           {sub.videoUrl && (
                             <a
                               href={sub.videoUrl}

@@ -1,10 +1,12 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import {
   saveSubtitle,
   getUserSubtitles,
   deleteSubtitle,
 } from '@/lib/db'
+import { notifySubtitleSaved } from '@/lib/developer'
 import { getAuthenticatedUser } from '@/lib/get-user'
+import { cleanLines } from '@/lib/subtitle-lines'
 
 export async function GET(request: Request) {
   const { user } = await getAuthenticatedUser(request)
@@ -27,14 +29,7 @@ export async function POST(request: Request) {
     const text = (value: unknown, max: number) =>
       typeof value === 'string' ? value.slice(0, max) : undefined
     const { videoId } = body
-    const lines = (Array.isArray(body.lines) ? body.lines : [])
-      .slice(0, 20000)
-      .map((l) => ({
-        start: Number(l?.start) || 0,
-        end: Number(l?.end) || 0,
-        text: String(l?.text || '').slice(0, 1000),
-      }))
-      .filter((l) => l.text)
+    const lines = cleanLines(body.lines)
 
     if (typeof videoId !== 'string' || !/^[\w-]{11}$/.test(videoId) || lines.length === 0) {
       return NextResponse.json(
@@ -53,6 +48,7 @@ export async function POST(request: Request) {
       thumbnail: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
     })
 
+    after(() => notifySubtitleSaved(user, result))
     return NextResponse.json({ subtitle: result }, { status: 201 })
   } catch (error) {
     console.error('Save subtitle error:', error)

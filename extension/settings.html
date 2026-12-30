@@ -112,8 +112,14 @@
         <select id="aiEngine">
           <option value="cloud">Server CaptionBoost (predefinito)</option>
           <option value="custom_key">La mia API key</option>
+          <option value="device">Questo dispositivo (Chrome 138+)</option>
         </select>
       </div>
+
+      <p id="deviceNote" hidden style="font-size:13px;color:#555;line-height:1.5;margin:0 0 8px;">
+        Traduce il modello integrato in Chrome: il testo non passa dai nostri server, non consuma
+        traduzioni e non viene salvato nel tuo account. La prima volta Chrome scarica il modello della lingua.
+      </p>
 
       <div id="customAiRows" hidden>
         <div class="row">

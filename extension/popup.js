@@ -165,6 +165,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!result.success) throw new Error(result.error);
   }
 
+  // L'accesso con Google avviene sul sito: bridge.js lo comunica poi all'estensione
+  $("google-login-btn").addEventListener("click", (e) =>
+    withBusy(e.target, "Apertura...", async () => {
+      const resp = await chrome.runtime.sendMessage({ action: "loginOnSite" });
+      if (!resp?.success) throw new Error(resp?.error || "Accesso non riuscito. Riprova.");
+      if (resp.authenticated) await checkAuthentication();
+      else window.close();
+    })
+  );
+
   $("send-code-btn").addEventListener("click", (e) =>
     withBusy(e.target, "Invio...", async () => {
       const email = $("auth-email").value.trim().toLowerCase();

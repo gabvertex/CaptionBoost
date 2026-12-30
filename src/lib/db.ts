@@ -14,10 +14,13 @@ export function sanitizeUser(user: User): UserWithoutPassword {
   const rest: Partial<User> = { ...user }
   delete rest.password
   delete rest.verificationTokens
+  delete rest.apiKeyHash
+  delete rest.webhookUrl
+  delete rest.webhookSecret
   return rest as UserWithoutPassword
 }
 
-async function findUser(column: 'id' | 'email', value: string): Promise<User | null> {
+async function findUser(column: 'id' | 'email' | 'apiKeyHash', value: string): Promise<User | null> {
   const { data, error } = await getSupabase()
     .from('users')
     .select('*')
@@ -36,6 +39,10 @@ export async function findUserByEmail(email: string): Promise<User | null> {
 
 export async function findUserById(id: string): Promise<User | null> {
   return findUser('id', id)
+}
+
+export async function findUserByApiKeyHash(hash: string): Promise<User | null> {
+  return findUser('apiKeyHash', hash)
 }
 
 export async function updateUser(
@@ -225,6 +232,21 @@ export async function getUserSubtitles(userId: string): Promise<Subtitle[]> {
 
   if (error) throw new Error(error.message)
   return data as Subtitle[]
+}
+
+export async function getUserSubtitle(
+  subtitleId: string,
+  userId: string
+): Promise<Subtitle | null> {
+  const { data, error } = await getSupabase()
+    .from('subtitles')
+    .select('*')
+    .eq('id', subtitleId)
+    .eq('userId', userId)
+    .maybeSingle()
+
+  if (error) throw new Error(error.message)
+  return data as Subtitle | null
 }
 
 export async function deleteSubtitle(

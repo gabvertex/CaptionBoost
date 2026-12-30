@@ -63,6 +63,7 @@ const HANDLERS = {
     answerCaptionQuestion(captions, question, targetLanguage),
   fetchTranscriptFallback: ({ videoId }) => fetchTranscriptFallback(videoId),
   siteAuthSync: handleSiteAuthSync,
+  loginOnSite,
   getSubtitleSettings,
   syncSubtitleSettings,
   openPopupTranslate: () => openPopupWithIntent('translate'),
@@ -227,6 +228,17 @@ async function handleSiteAuthSync({ loggedIn, accessToken }) {
   if (signedOut) return { success: true, authenticated: false };
   const token = await exchangeSiteToken(accessToken);
   return { success: Boolean(token), authenticated: Boolean(token) };
+}
+
+/** Accesso con Google sul sito. Se lì la sessione è già aperta basta quella. */
+async function loginOnSite() {
+  await chrome.storage.local.remove(['cb_signed_out']);
+  if (await getAuthToken()) return { success: true, authenticated: true };
+  const next = encodeURIComponent('/?extension=connected');
+  await chrome.tabs.create({
+    url: `${await getAppBaseUrl()}/login?google=1&callbackUrl=${next}`,
+  });
+  return { success: true, authenticated: false };
 }
 
 async function getAccountInfo() {

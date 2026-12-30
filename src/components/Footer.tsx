@@ -41,6 +41,7 @@ export default function Footer() {
             <ul className="space-y-3 text-sm">
               <li><Link href="/pricing" className="text-slate-500 hover:text-primary transition-colors">{t("pricing")}</Link></li>
               <li><Link href="/#features" className="text-slate-500 hover:text-primary transition-colors">{t("features")}</Link></li>
+              <li><Link href="/developers" className="text-slate-500 hover:text-primary transition-colors">{t("devTitle")}</Link></li>
               <li><Link href="/#how-it-works" className="text-slate-500 hover:text-primary transition-colors">{t("howItWorks")}</Link></li>
             </ul>
           </div>
@@ -48,7 +49,7 @@ export default function Footer() {
           <div>
             <h4 className="text-slate-900 font-semibold mb-4 text-sm uppercase tracking-wider">{t("support")}</h4>
             <ul className="space-y-3 text-sm">
-              <li><a href="mailto:gabriele.forestieri0912@gmail.com" className="text-slate-500 hover:text-primary transition-colors">gabriele.forestieri0912@gmail.com</a></li>
+              <li><a href="mailto:gabriele.forestieri0912@gmail.com" className="break-all text-slate-500 hover:text-primary transition-colors">gabriele.forestieri0912@gmail.com</a></li>
             </ul>
           </div>
 

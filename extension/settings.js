@@ -28,6 +28,7 @@ const valueProp = (field) => (field.type === "checkbox" ? "checked" : "value");
 /** Provider, chiave e modello servono solo con la propria API key. */
 function updateAiRows() {
   $("customAiRows").hidden = $("aiEngine").value !== "custom_key";
+  $("deviceNote").hidden = $("aiEngine").value !== "device";
 }
 
 async function saveSettings() {

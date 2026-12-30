@@ -19,11 +19,11 @@ export default function PrivacyPage() {
         <h1 className="text-3xl font-bold text-slate-900 mb-8">Privacy Policy</h1>
 
         <div className="prose prose-slate max-w-none space-y-6 text-sm leading-relaxed">
-          <p><strong>Last updated:</strong> March 2025</p>
+          <p><strong>Last updated:</strong> December 2026</p>
 
           <h2 className="text-xl font-semibold text-slate-900 mt-8">1. Information We Collect</h2>
           <p>
-            We collect information you provide when creating an account, including your email address and display name. When using our extension, we process YouTube video caption data locally on your device. Cloud processing occurs only when you explicitly choose to save or translate subtitles through our servers.
+            We collect information you provide when creating an account, including your email address and display name. When you translate a video with the extension, the caption text and video title are sent to our servers, translated and saved to your account. If you choose &quot;This device&quot; in the extension settings, Chrome translates the captions on your computer and the translation is neither sent to our servers nor saved to your account.
           </p>
 
           <h2 className="text-xl font-semibold text-slate-900 mt-8">2. How We Use Your Information</h2>

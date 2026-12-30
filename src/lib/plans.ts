@@ -29,7 +29,7 @@ export const PLANS: Record<string, Plan> = {
     features: [
       'Unlimited translations',
       'AI priority (2x faster processing)',
-      'All export formats (SRT, VTT, ASS, SBV)',
+      'All export formats (SRT, VTT, ASS, SBV, JSON)',
       'Cloud storage 180 days',
       'API access + webhooks',
       'Multi-device sync',
@@ -85,7 +85,7 @@ const PLANS_IT: Record<string, Partial<Plan>> = {
     features: [
       'Traduzioni illimitate',
       'Priorità AI (elaborazione 2x più veloce)',
-      'Tutti i formati di export (SRT, VTT, ASS, SBV)',
+      'Tutti i formati di export (SRT, VTT, ASS, SBV, JSON)',
       'Archiviazione cloud 180 giorni',
       'Accesso API + webhook',
       'Sincronizzazione multi-dispositivo',
@@ -144,7 +144,7 @@ export const PRICING_CONFIG = {
     free: {
       translationsPerMonth: 50,
       maxCharactersPerTranslation: 5000,
-      exportFormats: ['SRT', 'VTT'],
+      exportFormats: ['SRT'],
       cloudStorageDays: 30,
       concurrentVideos: 1,
     },
@@ -158,7 +158,7 @@ export const PRICING_CONFIG = {
     team: {
       translationsPerMonth: 'unlimited' as const,
       maxCharactersPerTranslation: 'unlimited' as const,
-      exportFormats: ['SRT', 'VTT', 'ASS', 'SBV', 'JSON', 'CSV'],
+      exportFormats: ['SRT', 'VTT', 'ASS', 'SBV', 'JSON'],
       cloudStorageDays: 365,
       concurrentVideos: 'unlimited' as const,
     },

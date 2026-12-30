@@ -16,6 +16,8 @@ let isProcessing = false;
 let videoElement = null;
 let currentVideoId = "";
 let originalCaptions = [];
+let originalLang = "";         // lingua di originalCaptions, "" = sconosciuta
+let aiEngine = "cloud";        // "device" = traduttore integrato in Chrome
 let captionsData = [];         // quelli mostrati ora, ordinati e senza sovrapposizioni
 let translations = {};         // lingua -> sottotitoli tradotti
 let activeLang = "";           // lingua mostrata, "" = originale
@@ -173,8 +175,7 @@ function createLoginButtonElement() {
   btn.onclick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    // Apre il popup dell'estensione (login con codice email), non la pagina
-    // di accesso del sito.
+    // Il popup offre l'accesso con Google (sul sito) o con codice email
     safeSendMessage({ action: "openPopupLogin" });
   };
 
@@ -595,6 +596,7 @@ async function fetchCaptionsFromYouTube(videoId, sourceLang) {
   const tracks = data.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
   const track = pickCaptionTrack(tracks, sourceLang);
   if (!track) return [];
+  originalLang = track.languageCode || "";
 
   const url = track.baseUrl.replace(/&fmt=[^&]*/, "") + "&fmt=srv1";
   const xml = new DOMParser().parseFromString(await (await fetch(url)).text(), "text/xml");
@@ -610,6 +612,7 @@ async function fetchCaptionsFromYouTube(videoId, sourceLang) {
 
 async function fetchCaptions(videoId, sourceLang = "") {
   let captions = [];
+  originalLang = sourceLang;
   try {
     captions = await fetchCaptionsFromYouTube(videoId, sourceLang);
   } catch (e) {
@@ -669,6 +672,7 @@ async function startSubtitles(lang) {
 
     const { language, translateTo } = await storageGet("sync", { language: "", translateTo: "it" });
     captionSettings = await storageGet("sync", DEFAULT_CAPTION_SETTINGS);
+    ({ aiEngine } = await storageGet("sync", { aiEngine: "cloud" }));
     if (run !== startRun) throw new Error("Avvio annullato.");
 
     setupSubtitlesHost();
@@ -706,7 +710,8 @@ async function selectLanguage(lang) {
   // Parte dagli originali e sostituisce ogni riga appena l'AI la restituisce
   const captions = originalCaptions.map((c) => ({ ...c }));
   captionsData = captions;
-  const translation = translateCaptions(lang, (idx, text) => {
+  const translate = aiEngine === "device" ? translateOnDevice : translateCaptions;
+  const translation = translate(lang, (idx, text) => {
     captions[idx] = { ...captions[idx], text, translated: true };
     renderCaption();
   });
@@ -759,6 +764,70 @@ function translateCaptions(targetLanguage, onLine) {
       finish({ error: "CaptionBoost è stato aggiornato: ricarica la pagina." });
     }
   });
+}
+
+/**
+ * Traduce con il modello integrato in Chrome: il testo non passa dal server e
+ * non viene salvato nell'account. Si risolve con null se annullata.
+ */
+function translateOnDevice(targetLanguage, onLine) {
+  return new Promise((resolve) => {
+    const abort = new AbortController();
+    const finish = (result) => {
+      if (cancelTranslation === cancel) cancelTranslation = null;
+      resolve(result);
+      abort.abort();
+    };
+    const cancel = () => finish(null);
+    cancelTranslation = cancel;
+    runDeviceTranslator(targetLanguage, onLine, abort.signal).then(
+      () => finish({ complete: true }),
+      (e) => finish({ error: e.message })
+    );
+  });
+}
+
+async function runDeviceTranslator(targetLanguage, onLine, signal) {
+  const captions = originalCaptions;
+  if (!("Translator" in self)) {
+    throw new Error("Per tradurre sul dispositivo serve Chrome 138 o più recente, su computer.");
+  }
+  if (!originalLang) {
+    throw new Error("Lingua del video non riconosciuta: scegli quella originale nel popup.");
+  }
+  if (baseLang(originalLang) === baseLang(targetLanguage)) {
+    captions.forEach((c, idx) => onLine(idx, c.text));
+    return;
+  }
+
+  const pair = { sourceLanguage: originalLang, targetLanguage };
+  const availability = await Translator.availability(pair);
+  if (availability === "unavailable") {
+    throw new Error("Chrome non traduce questa coppia di lingue sul dispositivo: usa il server CaptionBoost.");
+  }
+  if (availability !== "available") {
+    // Il primo download del modello è permesso solo subito dopo un clic nella pagina
+    if (!navigator.userActivation.isActive) {
+      showToast("Fai clic sulla pagina per scaricare il modello di questa lingua.", "info");
+      await new Promise((resolve) => {
+        document.addEventListener("click", resolve, { once: true, capture: true, signal });
+        signal.addEventListener("abort", resolve, { once: true });
+      });
+      signal.throwIfAborted();
+    }
+    showToast("Chrome sta scaricando il modello della lingua, attendi.", "info");
+  }
+
+  const translator = await Translator.create({ ...pair, signal });
+  try {
+    for (const [idx, caption] of captions.entries()) {
+      const text = await translator.translate(caption.text, { signal });
+      signal.throwIfAborted();
+      onLine(idx, text);
+    }
+  } finally {
+    translator.destroy();
+  }
 }
 
 function stopSubtitles() {
@@ -1004,6 +1073,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     return;
   }
   if (area !== "sync") return;
+  if (changes.aiEngine) aiEngine = changes.aiEngine.newValue || "cloud";
   if (changes.translateTo) {
     preferredLang = changes.translateTo.newValue;
     updateTranslateButton();

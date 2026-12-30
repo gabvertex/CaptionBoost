@@ -83,7 +83,7 @@ export async function checkTranslationLimit(user: User): Promise<{
 }
 
 // Un'ora di parlato sta in circa 100.000 caratteri.
-const MAX_PROMPT_CHARS = 400_000
+export const MAX_PROMPT_CHARS = 400_000
 
 /** Controlli comuni alle route AI: prompt valido, accesso e limite mensile. */
 export async function authorizeTranslation(request: Request, prompt: unknown) {

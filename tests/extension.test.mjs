@@ -160,3 +160,75 @@ test('il sito legge e salva l\'aspetto dei sottotitoli', async () => {
   } })
   assert.deepEqual(plain(sync), { translateTo: 'es', captionPosition: 'top' })
 })
+
+test('accesso con Google: apre il sito, o usa la sessione già aperta', async () => {
+  const open = (cookies, fetch) => {
+    const ext = load('background.js', { local: { cb_signed_out: true }, fetch })
+    const opened = []
+    ext.chrome.tabs = { create: async ({ url }) => opened.push(url) }
+    ext.chrome.cookies.getAll = async () => cookies
+    return { ...ext, opened }
+  }
+  const out = open([])
+  assert.deepEqual(plain(await out.context.loginOnSite()), { success: true, authenticated: false })
+  assert.deepEqual(out.opened, [
+    'https://captionboost.vercel.app/login?google=1&callbackUrl=%2F%3Fextension%3Dconnected',
+  ])
+  assert.equal(out.local.cb_signed_out, undefined, 'il sito può di nuovo collegare l\'estensione')
+
+  const value = 'base64-' + Buffer.from(JSON.stringify({ access_token: 'sito' })).toString('base64url')
+  const already = open([{ name: 'sb-x-auth-token', value }], async () => Response.json({ token: 'jwt', user: {} }))
+  assert.equal((await already.context.loginOnSite()).authenticated, true)
+  assert.deepEqual(already.opened, [])
+  assert.equal(already.local.captionboost_auth_token, 'jwt')
+})
+
+test('traduzione sul dispositivo: lingue, clic per il download e annullamento', async () => {
+  const { context } = load('content-script.js')
+  const clicks = []
+  let availability = 'available'
+  let created
+  Object.assign(context, {
+    self: context,
+    navigator: { userActivation: { isActive: false } },
+    showToast() {},
+    Translator: {
+      availability: async () => availability,
+      create: async (options) => {
+        created = options
+        return { translate: async (text) => `IT ${text}`, destroy() {} }
+      },
+    },
+  })
+  context.document.addEventListener = (type, fn) => clicks.push(fn)
+  const set = (code) => vm.runInContext(code, context)
+  set(`originalCaptions = ${JSON.stringify(captions)}; originalLang = 'en-GB'`)
+  const run = async (lang) => {
+    const lines = []
+    const pending = context.translateOnDevice(lang, (i, text) => lines.push(text))
+    return { lines, pending }
+  }
+
+  let r = await run('it')
+  assert.deepEqual(plain(await r.pending), { complete: true })
+  assert.deepEqual(r.lines, ['IT Hello', 'IT World'])
+  assert.equal(created.sourceLanguage, 'en-GB')
+
+  r = await run('en')
+  await r.pending
+  assert.deepEqual(r.lines, ['Hello', 'World'], 'stessa lingua: testo invariato')
+
+  availability = 'unavailable'
+  assert.match((await (await run('it')).pending).error, /coppia di lingue/)
+
+  availability = 'downloadable'
+  r = await run('it')
+  while (!clicks.length) await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(r.lines, [], 'aspetta il clic')
+  clicks.pop()()
+  assert.equal((await r.pending).complete, true)
+
+  r = await run('it')
+  set('cancelTranslation()')
+  assert.equal(await r.pending, null)
+})

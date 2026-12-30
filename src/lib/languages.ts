@@ -21,6 +21,10 @@ const LANGUAGE_NAMES: Record<string, string> = {
   da: 'Dansk',
 }
 
+export function isSupportedLanguage(code: string): boolean {
+  return Object.hasOwn(LANGUAGE_NAMES, code)
+}
+
 /** Nome leggibile della lingua; un codice sconosciuto ripiega sull'italiano. */
 export function languageName(code: string): string {
   return LANGUAGE_NAMES[code] || LANGUAGE_NAMES.it

@@ -45,6 +45,11 @@ create table if not exists public.users (
 
 alter table public.users add column if not exists "translationsMonth" text;
 
+-- Accesso API e webhook. Della chiave si salva solo l'hash.
+alter table public.users add column if not exists "apiKeyHash" text unique;
+alter table public.users add column if not exists "webhookUrl" text;
+alter table public.users add column if not exists "webhookSecret" text;
+
 create table if not exists public.subtitles (
   id uuid primary key default gen_random_uuid(),
   "userId" uuid not null references public.users (id) on delete cascade,

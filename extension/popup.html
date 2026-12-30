@@ -439,7 +439,15 @@
     <div id="auth-screen" style="display: none;">
       <div class="card">
         <div id="step-email">
-          <div class="auth-title">Accedi con codice email</div>
+          <div class="auth-title">Accedi a CaptionBoost</div>
+          <p class="auth-subtitle">
+            Si apre il sito: scegli il tuo account Google e l'estensione si collega da sola.
+          </p>
+
+          <button class="btn btn-primary" id="google-login-btn">Accedi con Google</button>
+
+          <p class="hint" style="text-align:center;margin:12px 0;">oppure con un codice email</p>
+
           <p class="auth-subtitle">
             Inserisci la tua email: ti inviamo un codice temporaneo.
           </p>
@@ -449,7 +457,7 @@
             <input id="auth-email" type="email" class="form-input" placeholder="tuo@email.com">
           </div>
 
-          <button class="btn btn-primary" id="send-code-btn">Invia codice</button>
+          <button class="btn btn-secondary" id="send-code-btn">Invia codice</button>
         </div>
 
         <div id="step-code" style="display: none;">
@@ -547,7 +555,7 @@
           Traduci questo video
         </button>
 
-        <button class="btn btn-secondary" id="open-settings-btn">Usa la tua API key</button>
+        <button class="btn btn-secondary" id="open-settings-btn">Motore di traduzione e API key</button>
 
         <div class="setting-section-title">Opzioni sottotitoli</div>
 
