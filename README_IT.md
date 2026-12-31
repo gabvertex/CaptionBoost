@@ -44,6 +44,7 @@ Copia `.env` (unico file di configurazione) e completa le variabili.
 | `SUPABASE_SERVICE_ROLE_KEY` | Accesso del server al database. Segreta: mai con prefisso `NEXT_PUBLIC_` |
 | `NEXTAUTH_SECRET` | Chiave JWT per le route custom dell'estensione (`/api/auth/*`) |
 | `DEFAULT_AI_PROVIDER` / `DEFAULT_AI_MODEL` | Motore AI predefinito (default `xkiro` / `qwen/qwen3.7-plus:free`). Modelli xKiro: https://xkiro.com/models, sempre nella forma `vendor/modello`; GPT e Claude lì funzionano solo nell'app xKCode |
+| `AGENTCLOUD_URL` | Facoltativa: indirizzo di AgentCloud per il collegamento dei due account (default `https://www.agentcloud.agency`) |
 | `XKIRO_API_KEY` | Chiave API xKiro (richiesta come motore predefinito) |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` / `GROQ_API_KEY` / `ANTHROPIC_API_KEY` / `DEEPL_API_KEY` | Percorso parallelo con API key: il sistema sceglie il modello più adatto per provider |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Pagamenti. Webhook Stripe verso `/api/stripe/webhook` con gli eventi `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`: senza, il piano non si attiva |

@@ -21,6 +21,7 @@ import {
 import { useLanguage } from "@/contexts/LanguageContext";
 import SubtitleCustomizer from "@/components/SubtitleCustomizer";
 import SupportChat from "@/components/SupportChat";
+import AgentCloudSettings from "@/components/AgentCloudSettings";
 
 interface Profile {
   name: string;
@@ -378,6 +379,8 @@ export default function SettingsPage() {
             </form>
           )}
         </div>
+
+        <AgentCloudSettings />
 
         <SupportChat paid={paid} />
 

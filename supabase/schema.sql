@@ -106,6 +106,14 @@ create index if not exists subtitles_workspace_idx on public.subtitles ("workspa
 create index if not exists subtitles_user_video_idx
   on public.subtitles ("userId", "videoId", language);
 
+-- Collegamento con AgentCloud nei due sensi, una riga per utente.
+create table if not exists public.agentcloud_links (
+  "userId" uuid primary key references public.users (id) on delete cascade,
+  "keyEncrypted" text, -- CaptionBoost -> AgentCloud: chiave dell'utente, cifrata
+  "accountEmail" text,
+  "grantId" uuid -- AgentCloud -> CaptionBoost: tolto questo id, i token emessi non valgono più
+);
+
 create table if not exists public.feedback (
   id uuid primary key default gen_random_uuid(),
   "userId" text not null, -- id utente oppure 'anonymous'
@@ -133,15 +141,16 @@ alter table public.inbound_emails enable row level security;
 alter table public.workspaces enable row level security;
 alter table public.workspace_members enable row level security;
 alter table public.audit_logs enable row level security;
+alter table public.agentcloud_links enable row level security;
 
 revoke all
   on public.users, public.subtitles, public.feedback, public.inbound_emails,
-    public.workspaces, public.workspace_members, public.audit_logs
+    public.workspaces, public.workspace_members, public.audit_logs, public.agentcloud_links
   from anon, authenticated;
 
 grant select, insert, update, delete
   on public.users, public.subtitles, public.feedback, public.inbound_emails,
-    public.workspaces, public.workspace_members
+    public.workspaces, public.workspace_members, public.agentcloud_links
   to service_role;
 
 -- Il registro si può solo leggere e aggiungere, nemmeno il server lo modifica

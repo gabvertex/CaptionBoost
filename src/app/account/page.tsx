@@ -9,6 +9,7 @@ import Footer from "@/components/Footer";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import {
+  Bot,
   Subtitles,
   ExternalLink,
   Link2,
@@ -27,6 +28,7 @@ import {
   Zap,
   ArrowRight,
 } from "lucide-react";
+import AgentHandoffDialog from "@/components/AgentHandoffDialog";
 import Notice, { type NoticeMessage } from "@/components/Notice";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { callApi } from "@/lib/api-client";
@@ -185,6 +187,7 @@ export default function AccountPage() {
   const [plan, setPlan] = useState<PlanInfo | null>(null);
   const [canShare, setCanShare] = useState(false);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
+  const [handoff, setHandoff] = useState<Subtitle | null>(null);
 
 
   useEffect(() => {
@@ -424,7 +427,7 @@ export default function AccountPage() {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-4">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-4">
                         <div>
                           <h3 className="font-bold text-slate-900 truncate max-w-md">
                             {sub.videoTitle}
@@ -446,7 +449,7 @@ export default function AccountPage() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1 shrink-0">
                           <select
                             value=""
                             onChange={(e) => handleExport(sub, e.target.value as ExportFormat)}
@@ -460,6 +463,14 @@ export default function AccountPage() {
                               </option>
                             ))}
                           </select>
+                          <button
+                            onClick={() => setHandoff(sub)}
+                            aria-label={`${t("acHandoff")}: ${sub.videoTitle}`}
+                            className="p-2 rounded-lg text-slate-400 hover:text-primary hover:bg-primary-50 transition-all"
+                            title={t("acHandoff")}
+                          >
+                            <Bot className="w-4 h-4" />
+                          </button>
                           {canShare && sub.inWorkspace && (
                             <button
                               onClick={() => handleShare(sub, true)}
@@ -545,6 +556,7 @@ export default function AccountPage() {
           </div>
         )}
       </div>
+      {handoff && <AgentHandoffDialog subtitle={handoff} onClose={() => setHandoff(null)} />}
       <Footer />
     </div>
   );

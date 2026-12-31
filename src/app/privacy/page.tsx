@@ -45,6 +45,10 @@ export default function PrivacyPage() {
             We use Stripe for payment processing, Supabase for database hosting, Gmail to send sign-in and password reset codes, and xKiro for cloud AI processing (it forwards the caption text to the AI model that translates it). Each service has its own privacy policy governing data handling. We do not share your personal data beyond what is necessary for these services to operate.
           </p>
 
+          <p>
+            If you link AgentCloud, a service by the same owner, it receives data only for what you use: your request and the title, link and subtitles of a video when you hand it to an agent; the subtitles you can see in your account when your agents read them. We keep the AgentCloud key encrypted, with the email of that account. You can unlink AgentCloud at any time from the settings.
+          </p>
+
           <h2 className="text-xl font-semibold text-slate-900 mt-8">5. Chrome Extension</h2>
           <p>
             The extension works on YouTube pages and on this website. It sends data to our servers only for the features you use: the caption text, title and ID of a video when you translate it; the video ID when YouTube does not give the captions to the page; the captions and your question when you ask about a video (these are not stored). It reads the sign-in cookie of this website, and no other site, to connect your account. Your settings and recent translations are kept in Chrome. If you enter your own AI API key, it is kept in Chrome&apos;s synced storage and passes through our servers, without being stored, only to reach the provider you chose. The extension does not collect your browsing history.
