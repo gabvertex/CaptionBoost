@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "Condizioni d'uso di CaptionBoost.",
+  description: "Terms of use of CaptionBoost.",
 };
 
 export default function TermsPage() {

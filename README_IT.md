@@ -69,6 +69,7 @@ Le email ricevute vengono salvate in `inbound_emails` e l'admin riceve una notif
 src/
 ├── app/                   # Pages + API routes
 │   ├── page.tsx           # Landing page (con demo sottotitoli statici)
+│   ├── it/                # La stessa pagina sempre in italiano, per i motori di ricerca
 │   ├── api/               # API routes (auth, stripe, account, ai, qa, transcript, feedback) e API pubblica in v1/
 │   ├── developers/        # Chiave API, webhook e documentazione dell'API
 │   ├── workspace/         # Spazio di lavoro Pro: persone, ruoli, marchio, report, registro

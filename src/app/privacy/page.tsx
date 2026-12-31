@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "Come CaptionBoost raccoglie e usa i dati.",
+  description: "How CaptionBoost collects and uses data.",
 };
 
 export default function PrivacyPage() {

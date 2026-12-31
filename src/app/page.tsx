@@ -31,6 +31,14 @@ import FAQ from "@/components/FAQ";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const StructuredData = () => {
+  // WebSite indica a Google il nome del sito da mostrare nei risultati
+  const website = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "CaptionBoost",
+    alternateName: ["Caption Boost", "captionboost.vercel.app"],
+    url: "https://captionboost.vercel.app/",
+  };
   const schemaData = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -62,7 +70,7 @@ const StructuredData = () => {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify([website, schemaData]) }}
     />
   );
 };
@@ -504,7 +512,7 @@ export default function Home() {
                   <a href="mailto:gabriele.forestieri0912@gmail.com" className="w-9 h-9 rounded-full bg-slate-100 hover:bg-primary hover:text-white flex items-center justify-center transition-colors text-slate-500" aria-label="Email">
                     <Mail className="w-4 h-4" />
                   </a>
-                  <a href="https://github.com/captionboost" target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-slate-100 hover:bg-primary hover:text-white flex items-center justify-center transition-colors text-slate-500" aria-label="GitHub">
+                  <a href="https://github.com/gabvertex/CaptionBoost" target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-slate-100 hover:bg-primary hover:text-white flex items-center justify-center transition-colors text-slate-500" aria-label="GitHub">
                     <ExternalLink className="w-4 h-4" />
                   </a>
                 </div>

@@ -56,10 +56,18 @@ function subscribe(listener: () => void) {
   }
 }
 
-export const LanguageProvider = ({ children }: { children: ReactNode }) => {
+export const LanguageProvider = ({
+  children,
+  fixed,
+}: {
+  children: ReactNode
+  /** Lingua imposta dalla pagina (es. /it), qualunque sia quella del visitatore. */
+  fixed?: 'it' | 'en'
+}) => {
   // Il server non conosce la lingua del visitatore: parte da 'en' e il browser
   // si allinea dopo l'idratazione, senza differenze nell'HTML.
-  const language = useSyncExternalStore(subscribe, readLanguage, () => 'en')
+  const detected = useSyncExternalStore(subscribe, readLanguage, () => 'en')
+  const language = fixed ?? detected
 
   // Sincronizza <html lang> per SEO/accessibilità
   useEffect(() => {

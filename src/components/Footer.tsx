@@ -30,7 +30,7 @@ export default function Footer() {
               <a href="mailto:gabriele.forestieri0912@gmail.com" className="w-9 h-9 rounded-full bg-slate-100 hover:bg-primary hover:text-white flex items-center justify-center transition-colors text-slate-500" aria-label="Email">
                 <Mail className="w-4 h-4" />
               </a>
-              <a href="https://github.com/captionboost" target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-slate-100 hover:bg-primary hover:text-white flex items-center justify-center transition-colors text-slate-500" aria-label="GitHub">
+              <a href="https://github.com/gabvertex/CaptionBoost" target="_blank" rel="noopener noreferrer" className="w-9 h-9 rounded-full bg-slate-100 hover:bg-primary hover:text-white flex items-center justify-center transition-colors text-slate-500" aria-label="GitHub">
                 <ExternalLink className="w-4 h-4" />
               </a>
             </div>
