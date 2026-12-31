@@ -127,9 +127,9 @@ function getLucideIconSvg(name) {
     messageCircle:
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     x:
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+      '<svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
     send:
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
+      '<svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
   };
   return icons[name] || "";
 }
@@ -251,7 +251,7 @@ function createQaPanel() {
   qaPanelHost.id = "captionboost-qa-host";
   qaPanelHost.style.cssText =
     "position:absolute;bottom:80px;right:20px;z-index:2147483647;display:flex;flex-direction:column;" +
-    "width:340px;max-height:420px;background:rgba(15,15,15,0.95);backdrop-filter:blur(12px);" +
+    "width:340px;max-height:min(420px,calc(100% - 92px));background:rgba(15,15,15,0.95);backdrop-filter:blur(12px);" +
     "border:1px solid rgba(255,255,255,0.12);border-radius:16px;overflow:hidden;" +
     "box-shadow:0 8px 32px rgba(0,0,0,0.6);font-family:\"JetBrains Mono\",ui-monospace,SFMono-Regular,monospace;";
 
@@ -261,7 +261,7 @@ function createQaPanel() {
     '<button id="qa-close-btn" aria-label="Chiudi" style="background:none;border:none;color:#999;cursor:pointer;padding:4px;display:flex;">' +
     getLucideIconSvg("x") +
     '</button></div>' +
-    '<div id="qa-messages" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:200px;">' +
+    '<div id="qa-messages" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;height:200px;">' +
     '<div style="color:#888;font-size:12px;text-align:center;padding:20px;">Fai una domanda sul contenuto del video</div>' +
     '</div>' +
     '<div style="display:flex;border-top:1px solid rgba(255,255,255,0.08);padding:8px 12px;gap:8px;">' +

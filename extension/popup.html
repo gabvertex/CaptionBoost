@@ -444,8 +444,16 @@
             Si apre il sito: scegli il tuo account Google e l'estensione si collega da sola.
           </p>
 
+          <p class="hint" style="margin:0 0 12px;">
+            Accedendo accetti che il testo dei sottotitoli e il titolo dei video che traduci siano
+            inviati ai server CaptionBoost e salvati nel tuo account.
+            <a href="https://captionboost.vercel.app/privacy" target="_blank">Privacy</a>
+          </p>
+
           <button class="btn btn-primary" id="google-login-btn">Accedi con Google</button>
 
+          <!-- Invio dei codici email in pausa: togli "hidden" quando torna attivo -->
+          <div hidden>
           <p class="hint" style="text-align:center;margin:12px 0;">oppure con un codice email</p>
 
           <p class="auth-subtitle">
@@ -458,6 +466,7 @@
           </div>
 
           <button class="btn btn-secondary" id="send-code-btn">Invia codice</button>
+          </div>
         </div>
 
         <div id="step-code" style="display: none;">

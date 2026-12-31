@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "extension:pack": "%SystemRoot%\\System32\\tar.exe -a -c -f captionboost-extension.zip -C extension manifest.json background.js bridge.js content-script.js auth-module.js popup.html popup.js settings.html settings.js icons/icon-16.png icons/icon-48.png icons/icon-128.png",
+    "extension:pack": "node scripts/pack-extension.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

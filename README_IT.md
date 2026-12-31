@@ -107,5 +107,5 @@ npm run dev              # Dev server
 npm run build            # Build produzione
 npm run start            # Avvia produzione
 npm run lint             # ESLint
-npm run extension:pack   # Crea captionboost-extension.zip
+npm run extension:pack   # Crea captionboost-extension.zip per il Chrome Web Store (testi e immagini in store/)
 ```

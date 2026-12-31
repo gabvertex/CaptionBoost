@@ -45,12 +45,20 @@ export default function PrivacyPage() {
             We use Stripe for payment processing, Supabase for database hosting, Gmail to send sign-in and password reset codes, and xKiro for cloud AI processing (it forwards the caption text to the AI model that translates it). Each service has its own privacy policy governing data handling. We do not share your personal data beyond what is necessary for these services to operate.
           </p>
 
-          <h2 className="text-xl font-semibold text-slate-900 mt-8">5. Your Rights</h2>
+          <h2 className="text-xl font-semibold text-slate-900 mt-8">5. Chrome Extension</h2>
+          <p>
+            The extension works on YouTube pages and on this website. It sends data to our servers only for the features you use: the caption text, title and ID of a video when you translate it; the video ID when YouTube does not give the captions to the page; the captions and your question when you ask about a video (these are not stored). It reads the sign-in cookie of this website, and no other site, to connect your account. Your settings and recent translations are kept in Chrome. If you enter your own AI API key, it is kept in Chrome&apos;s synced storage and passes through our servers, without being stored, only to reach the provider you chose. The extension does not collect your browsing history.
+          </p>
+          <p>
+            The use of information received from Google APIs will adhere to the Chrome Web Store User Data Policy, including the Limited Use requirements. We do not use or sell this data for advertising or credit purposes.
+          </p>
+
+          <h2 className="text-xl font-semibold text-slate-900 mt-8">6. Your Rights</h2>
           <p>
             You have the right to access, correct, or delete your personal data at any time through your account settings. You can export your saved subtitles and request complete deletion of your account and associated data by contacting us.
           </p>
 
-          <h2 className="text-xl font-semibold text-slate-900 mt-8">6. Contact</h2>
+          <h2 className="text-xl font-semibold text-slate-900 mt-8">7. Contact</h2>
           <p>
             For privacy-related inquiries, contact us at <a href="mailto:gabriele.forestieri0912@gmail.com" className="text-primary hover:underline">gabriele.forestieri0912@gmail.com</a>.
           </p>
